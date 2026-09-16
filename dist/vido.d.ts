@@ -91,6 +91,8 @@ export declare class Vido {
     private readonly fullButton;
     private readonly pipButton;
     private readonly speed;
+    private readonly speedMenu;
+    private readonly speedOptions;
     private readonly captions;
     private readonly time;
     private readonly status;
@@ -126,6 +128,7 @@ export declare class Vido {
     private play;
     private toggle;
     private sync;
+    private setSpeedMenu;
     private label;
     private syncCaptions;
     private bindEvents;

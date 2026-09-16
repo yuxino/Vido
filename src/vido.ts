@@ -63,7 +63,9 @@ export class Vido {
   private readonly muteButton: HTMLButtonElement;
   private readonly fullButton: HTMLButtonElement;
   private readonly pipButton: HTMLButtonElement;
-  private readonly speed: HTMLSelectElement;
+  private readonly speed: HTMLButtonElement;
+  private readonly speedMenu: HTMLDivElement;
+  private readonly speedOptions: HTMLButtonElement[] = [];
   private readonly captions: HTMLSelectElement;
   private readonly time: HTMLSpanElement;
   private readonly status: HTMLDivElement;
@@ -148,15 +150,38 @@ export class Vido {
     this.volume = this.range('volume', this.labels.volume, '1', '0.01');
     this.volume.classList.add('vido-volume');
     this.time = this.node('span', 'vido-time');
-    this.speed = this.select('speed', this.labels.speed);
-    for (const rate of [0.5, 0.75, 1, 1.25, 1.5, 2]) this.speed.add(this.option(String(rate), `${rate}×`));
+    const speedControl = this.node('div', 'vido-speed');
+    this.speed = this.node('button', 'vido-button vido-speed-trigger');
+    this.speed.type = 'button';
+    this.speed.dataset.vidoControl = 'speed';
+    this.speed.setAttribute('aria-haspopup', 'menu');
+    this.speed.setAttribute('aria-expanded', 'false');
+    this.speedMenu = this.node('div', 'vido-speed-menu');
+    this.speedMenu.setAttribute('role', 'menu');
+    this.speedMenu.setAttribute('aria-label', this.labels.speed);
+    this.speedMenu.hidden = true;
+    const speedHeading = this.node('div', 'vido-speed-heading');
+    speedHeading.textContent = this.labels.speed;
+    speedHeading.setAttribute('role', 'presentation');
+    this.speedMenu.append(speedHeading);
+    for (const rate of [0.5, 0.75, 1, 1.25, 1.5, 2]) {
+      const option = this.node('button', 'vido-speed-option');
+      option.type = 'button';
+      option.value = String(rate);
+      option.textContent = `${rate}×`;
+      option.setAttribute('role', 'menuitemradio');
+      option.tabIndex = -1;
+      this.speedOptions.push(option);
+      this.speedMenu.append(option);
+    }
+    speedControl.append(this.speed, this.speedMenu);
     this.captions = this.select('captions', this.labels.captions);
     this.captions.classList.add('vido-captions');
     this.fullButton = this.button('fullscreen', this.labels.fullscreen, 'fullscreen');
     this.pipButton = this.button('pip', this.labels.pip, 'pip');
     this.pipButton.hidden = !this.doc.pictureInPictureEnabled || typeof this.video.requestPictureInPicture !== 'function' || this.video.disablePictureInPicture;
     this.fullButton.hidden = !(target.requestFullscreen || (target as WebkitElement).webkitRequestFullscreen || (this.video as WebkitVideo).webkitEnterFullscreen);
-    row.append(this.playButton, this.muteButton, this.volume, this.time, this.speed, this.captions, this.pipButton, this.fullButton);
+    row.append(this.playButton, this.muteButton, this.volume, this.time, speedControl, this.captions, this.pipButton, this.fullButton);
     controls.append(row);
     this.status = this.node('div', 'vido-status');
     this.status.setAttribute('data-vido-role', 'status');
@@ -336,13 +361,29 @@ export class Vido {
     this.muteButton.setAttribute('aria-pressed', String(muted));
     this.volume.value = String(muted ? 0 : v.volume);
     this.volume.setAttribute('aria-valuetext', `${Math.round(Number(this.volume.value) * 100)}%`);
-    this.speed.value = String(v.playbackRate);
+    this.speed.textContent = `${v.playbackRate}×`;
+    this.label(this.speed, `${this.labels.speed}: ${v.playbackRate}×`);
+    for (const option of this.speedOptions) option.setAttribute('aria-checked', String(Number(option.value) === v.playbackRate));
     const fullscreen = this.doc.fullscreenElement === this.el || (this.doc as WebkitDocument).webkitFullscreenElement === this.el || (v as WebkitVideo).webkitDisplayingFullscreen;
     this.icon(this.fullButton, fullscreen ? 'exitFullscreen' : 'fullscreen');
     this.label(this.fullButton, fullscreen ? this.labels.exitFullscreen : this.labels.fullscreen);
     this.fullButton.setAttribute('aria-pressed', String(!!fullscreen));
     this.label(this.pipButton, this.doc.pictureInPictureElement === v ? this.labels.exitPip : this.labels.pip);
     this.pipButton.setAttribute('aria-pressed', String(this.doc.pictureInPictureElement === v));
+  }
+  private setSpeedMenu(open: boolean, restoreFocus = false): void {
+    this.speedMenu.hidden = !open;
+    this.speed.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const controls = this.speed.closest('.vido-controls') as HTMLElement;
+      const background = this.doc.defaultView?.getComputedStyle(controls).backgroundColor;
+      if (background && background !== 'rgba(0, 0, 0, 0)') this.speedMenu.style.setProperty('--vido-menu-paper', background);
+      const ink = this.doc.defaultView?.getComputedStyle(this.speed).color;
+      if (ink) this.speedMenu.style.setProperty('--vido-menu-ink', ink);
+      const available = this.speed.getBoundingClientRect().top - this.el.getBoundingClientRect().top - 12;
+      this.speedMenu.style.maxHeight = `${Math.max(40, available)}px`;
+      (this.speedOptions.find(option => Number(option.value) === this.video.playbackRate) ?? this.speedOptions[0]).focus();
+    } else if (restoreFocus) this.speed.focus();
   }
   private label(button: HTMLButtonElement, label: string): void { button.title = label; button.setAttribute('aria-label', label); }
   private syncCaptions(): void {
@@ -366,7 +407,34 @@ export class Vido {
     this.on(this.seek, 'input', () => { if (!this.seek.disabled) { v.currentTime = Number(this.seek.value) / 1000 * v.duration; this.sync(); } });
     this.on(this.muteButton, 'click', () => { if (v.muted || !v.volume) { if (!v.volume) v.volume = 1; v.muted = false; } else v.muted = true; this.sync(); });
     this.on(this.volume, 'input', () => { v.volume = Number(this.volume.value); v.muted = v.volume === 0; this.sync(); });
-    this.on(this.speed, 'change', () => { v.playbackRate = Number(this.speed.value); });
+    this.on(this.speed, 'click', () => this.setSpeedMenu(this.speedMenu.hidden));
+    this.on(this.speed, 'keydown', event => {
+      const e = event as KeyboardEvent;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setSpeedMenu(true); }
+    });
+    for (const option of this.speedOptions) this.on(option, 'click', () => {
+      v.playbackRate = Number(option.value); this.sync(); this.setSpeedMenu(false, true);
+    });
+    this.on(this.speedMenu, 'keydown', event => {
+      const e = event as KeyboardEvent;
+      const index = this.speedOptions.indexOf(this.doc.activeElement as HTMLButtonElement);
+      let next = index;
+      if (e.key === 'ArrowRight') next = (index + 1) % this.speedOptions.length;
+      else if (e.key === 'ArrowLeft') next = (index - 1 + this.speedOptions.length) % this.speedOptions.length;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') next = (index + 3) % this.speedOptions.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = this.speedOptions.length - 1;
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setSpeedMenu(false, true); return; }
+      else if (e.key === 'Tab') { this.setSpeedMenu(false, true); return; }
+      else return;
+      e.preventDefault(); this.speedOptions[next].focus();
+    });
+    this.on(this.doc, 'pointerdown', event => {
+      if (!this.speed.parentElement?.contains(event.target as Node)) this.setSpeedMenu(false);
+    });
+    this.on(this.doc, 'focusin', event => {
+      if (!this.speed.parentElement?.contains(event.target as Node)) this.setSpeedMenu(false);
+    });
     this.on(this.captions, 'change', () => Array.from(v.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions').forEach((track, i) => { track.mode = i === Number(this.captions.value) ? 'showing' : 'disabled'; }));
     for (const name of ['addtrack', 'removetrack', 'change']) this.on(v.textTracks, name, () => this.syncCaptions());
     for (const track of v.querySelectorAll('track')) this.on(track, 'load', () => this.syncCaptions());

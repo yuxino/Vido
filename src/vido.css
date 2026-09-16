@@ -314,3 +314,48 @@
     transform: rotate(5deg) translateY(-2px);
   }
 }
+
+/* A compact speed pad keeps every rate visible without covering the video. */
+.vido .vido-speed { position: relative; flex-shrink: 0; }
+.vido .vido-button.vido-speed-trigger {
+  width: 54px; gap: 7px; padding: 7px; font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vido .vido-speed-trigger::after {
+  content: ''; width: 5px; height: 5px; border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor; transform: translateY(2px) rotate(45deg);
+  opacity: .55; transition: transform 140ms ease;
+}
+.vido .vido-speed-trigger[aria-expanded=true] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.vido .vido-speed-trigger[aria-expanded=true]::after { transform: translateY(-1px) rotate(225deg); }
+.vido .vido-speed-menu {
+  --vido-menu-paper: #fff; --vido-menu-ink: #242424;
+  position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 10;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  width: 208px; padding: 10px; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--vido-menu-ink) 18%, transparent);
+  border-radius: 14px; background: var(--vido-menu-paper); color: var(--vido-menu-ink);
+  animation: vido-menu-in 140ms ease-out;
+  transform-origin: bottom right;
+}
+.vido .vido-speed-heading {
+  grid-column: 1 / -1; padding: 2px 4px 8px; font-size: 11px;
+  font-weight: 500; line-height: 1.4; opacity: .6; letter-spacing: .02em;
+}
+.vido .vido-speed-option {
+  display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 40px;
+  padding: 7px 2px; margin: 0; border: 1px solid transparent; border-radius: 7px;
+  background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 500;
+  font-variant-numeric: tabular-nums; text-align: center; cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.vido .vido-speed-option:hover { background: color-mix(in srgb, var(--vido-menu-ink) 8%, transparent); }
+.vido .vido-speed-option[aria-checked=true] {
+  background: var(--vido-menu-ink); color: var(--vido-menu-paper); font-weight: 650;
+}
+.vido .vido-speed-option:focus-visible { outline: 1.5px solid var(--vido-menu-ink); outline-offset: 1px; }
+@keyframes vido-menu-in { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .vido .vido-speed-menu { animation: none; }
+  .vido .vido-speed-trigger::after, .vido .vido-speed-option { transition: none; }
+}
