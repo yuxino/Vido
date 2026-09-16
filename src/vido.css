@@ -119,9 +119,13 @@
   pointer-events: none;
   transform: translateX(-50%);
 }
-.vido[data-vido-state=playing]:not([data-vido-motion=false]) .vido-companion image {
+.vido:not([data-vido-motion=false]) .vido-companion image {
   transform-origin: 50% 100%;
   animation: vido-bob 1.3s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.vido[data-vido-state=playing]:not([data-vido-motion=false]) .vido-companion image {
+  animation-play-state: running;
 }
 .vido .vido-seek {
   position: absolute;
@@ -223,21 +227,41 @@
   text-transform: none;
 }
 .vido .vido-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
   align-items: center;
-  justify-content: space-between;
-  padding: 4px 17px 12px;
-  font-size: 12px;
+  justify-content: center;
+  padding: 20px;
+  font-size: 13px;
   line-height: 1.5;
-  color: #5b5b5b;
+  text-align: center;
+  color: #fff;
+  background: rgb(0 0 0 / 64%);
+  pointer-events: none;
 }
 .vido .vido-status .vido-button {
   width: auto;
   gap: 6px;
-  padding: 4px 7px;
+  padding: 6px 12px;
   white-space: nowrap;
+  pointer-events: auto;
+  background: #fff;
+  color: #242424;
 }
+.vido .vido-status[data-vido-loading=true]::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgb(255 255 255 / 30%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: vido-loading 900ms linear infinite;
+}
+@keyframes vido-loading { to { transform: rotate(360deg); } }
 .vido [hidden] {
   display: none !important;
 }
@@ -295,11 +319,12 @@
     max-width: 60px;
   }
   .vido .vido-status {
-    padding: 4px 12px 10px;
+    padding: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vido .vido-companion image {
+  .vido .vido-companion image,
+  .vido .vido-status[data-vido-loading=true]::before {
     animation: none !important;
   }
   .vido * {

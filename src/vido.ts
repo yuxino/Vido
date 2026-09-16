@@ -191,7 +191,8 @@ export class Vido {
     this.retry = this.button('retry', this.labels.retry, 'retry');
     this.retry.append(this.doc.createTextNode(this.labels.retry));
     this.status.append(this.statusText, this.retry);
-    this.shell.append(controls, this.status);
+    this.surface.append(this.status);
+    this.shell.append(controls);
     target.append(this.shell);
     for (const track of options.tracks ?? []) {
       const element = this.node('track');
@@ -297,6 +298,8 @@ export class Vido {
     const element = this.doc.createElement(tag); element.className = className; return element;
   }
   private icon(button: HTMLButtonElement, name: keyof typeof icons): void {
+    if (button.dataset.vidoIcon === name) return;
+    button.dataset.vidoIcon = name;
     // Only our static icon paths are parsed. User images never enter this markup.
     button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
   }
@@ -318,7 +321,9 @@ export class Vido {
     target.addEventListener(name, callback); this.cleanup.push(() => target.removeEventListener(name, callback));
   }
   private message(text: string, error = false): void {
-    this.errorVisible = error; this.statusText.textContent = text; this.status.hidden = !text; this.retry.hidden = !error;
+    this.errorVisible = error;
+    this.status.dataset.vidoLoading = String(text === this.labels.loading);
+    this.statusText.textContent = text; this.status.hidden = !text; this.retry.hidden = !error;
   }
   private async play(): Promise<void> {
     const request = ++this.playRequest, generation = this.generation;
@@ -397,6 +402,7 @@ export class Vido {
     const v = this.video;
     for (const name of ['timeupdate', 'durationchange', 'progress', 'volumechange', 'ratechange', 'play', 'pause', 'ended', 'loadedmetadata', 'enterpictureinpicture', 'leavepictureinpicture', 'webkitbeginfullscreen', 'webkitendfullscreen']) this.on(v, name, () => this.sync());
     for (const name of ['playing', 'canplay', 'loadeddata']) this.on(v, name, () => { if (!v.error) this.message(''); });
+    this.on(v, 'play', () => { if (v.readyState < 3 && !this.errorVisible) this.message(this.labels.loading); });
     this.on(v, 'waiting', () => { if (!v.paused && !this.errorVisible) this.message(this.labels.loading); });
     this.on(v, 'pause', () => { if (!this.errorVisible) this.message(''); });
     this.on(v, 'emptied', () => { this.playRequest++; this.pendingPlay = false; this.message(''); this.sync(); });

@@ -216,3 +216,30 @@ test('speed menu supports selection, keyboard navigation, dismissal and cleanup'
   trigger.click(); f.control('play').focus(); assert.equal(menu.hidden, true);
   f.player.destroy(); items[0].click(); assert.equal(f.video.playbackRate, 1.25);
 });
+test('loading stays on the video surface and clears on pause or recovery', () => {
+  const f = fixture(); const status = f.el.querySelector('[role=status]');
+  assert.equal(status.parentElement.className, 'vido-surface');
+  f.video.play();
+  assert.equal(status.hidden, false);
+  assert.equal(status.dataset.vidoLoading, 'true');
+  f.fire('waiting'); assert.match(status.textContent, /Loading video/);
+  f.video.pause(); assert.equal(status.hidden, true);
+  f.video.play(); f.fire('canplay'); assert.equal(status.hidden, true);
+  f.state.error = { code: 4 }; f.fire('error');
+  assert.equal(status.dataset.vidoLoading, 'false');
+  assert.equal(f.control('retry').hidden, false);
+  f.player.destroy();
+});
+test('progress updates preserve existing icons and the focused playback control', () => {
+  const f = fixture(); const play = f.control('play');
+  play.focus();
+  const pausedIcon = play.firstElementChild;
+  f.fire('timeupdate'); f.fire('progress');
+  assert.equal(play.firstElementChild, pausedIcon);
+  f.video.play(); const playingIcon = play.firstElementChild;
+  assert.notEqual(playingIcon, pausedIcon);
+  f.fire('timeupdate'); f.fire('volumechange');
+  assert.equal(play.firstElementChild, playingIcon);
+  assert.equal(f.dom.window.document.activeElement, play);
+  f.player.destroy();
+});
