@@ -1,13 +1,13 @@
 <div align="center">
   <img src="docs/vido-avatar.png" width="112" alt="Vido Q 版放映员头像">
   <h1>vido 2</h1>
-  <p>一个小小的视频播放器，进度条上也可以有你的头像。</p>
+  <p>网页视频播放器，进度条头像可以自己换。</p>
   <a href="https://vido.yuxino.cn">网站与交互演示</a>
 </div>
 
 [English](README.md) · [简体中文](README_ZH.md)
 
-Vido 2 用 TypeScript 重新写过，**不依赖框架，也没有运行时依赖**。按钮放在画面下面，播放、音量、拖动和字幕交给浏览器原生视频接口。你可以给进度条换一张头像，让它陪着视频慢慢往前走。没选头像时，就是一颗普通的小圆点。
+Vido 2 是用 TypeScript 编写的网页视频播放器，**不依赖框架，也没有运行时依赖**。播放、音量、进度、倍速和字幕控件放在画面下方，使用浏览器原生视频接口。进度条默认显示圆点，也可以换成自己的头像。
 
 ## 试试看
 
@@ -17,7 +17,7 @@ npm test
 npm start
 ```
 
-打开[本地演示](http://127.0.0.1:4321/demo/index.html)，初始为暂停、静音。构建会生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型。浏览器脚本目前压缩传输约 5.7 KiB，构建限制为 15 KiB。
+打开[本地演示](http://127.0.0.1:4321/demo/index.html)，初始为暂停、静音。构建会生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型。浏览器脚本的 gzip 体积限制为 15 KiB，每次构建都会输出当前大小。
 
 ## 接到网站里
 
@@ -109,4 +109,4 @@ Vido 代码使用 [MIT 许可](LICENSE)。2.0 不再包含 Vue；Vue 1.0.26 运�
 
 ## 进度条头像
 
-`avatars/gavin-happy.png` 以用户提供的白发、淡紫眼睛、月亮蝴蝶结妹子为参考，制作成开心的 Q 版小头像。它是独立的透明 PNG，由 SVG 进度标记定位，不内嵌在脚本里。先前误用黑白发形象的 SVG 已移除。传入自己的图片地址和 `colors` 即可定制进度条。
+演示使用 `avatars/gavin-happy.png`，是 Gavin 的白发、淡紫眼睛、月亮蝴蝶结角色头像。图片为 192 × 192 透明 PNG，独立于 JavaScript，由 SVG 进度标记显示。将它的地址传给 `avatar`，或换成自己的图片；进度条配色通过 `colors` 单独设置。

@@ -1,13 +1,13 @@
 <div align="center">
   <img src="docs/vido-avatar.png" width="112" alt="Vido chibi projectionist portrait">
   <h1>vido 2</h1>
-  <p>A little video player. A progress companion you can make your own.</p>
+  <p>A web video player with a customizable progress avatar.</p>
   <a href="https://vido.yuxino.cn">Website & interactive demo</a>
 </div>
 
 [English](README.md) · [简体中文](README_ZH.md)
 
-Vido 2 is a fresh TypeScript player with **no framework or runtime dependencies**. Its controls sit below the picture. Playback, volume, seeking and captions use the browser's native video APIs; a small SVG image can follow your progress. It starts with a simple dot until you choose an avatar.
+Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
 ## Try it
 
@@ -17,7 +17,7 @@ npm test
 npm start
 ```
 
-Open [the local demo](http://127.0.0.1:4321/demo/index.html). It starts paused and muted. The build produces ESM, CommonJS, browser-global JavaScript and TypeScript declarations. The browser runtime has an enforced 15 KiB gzip budget; current output is about 5.7 KiB.
+Open [the local demo](http://127.0.0.1:4321/demo/index.html). It starts paused and muted. The build produces ESM, CommonJS, browser-global JavaScript and TypeScript declarations. The browser runtime has an enforced 15 KiB gzip budget; each build reports its current size.
 
 ## Add a player
 
@@ -109,4 +109,4 @@ Vido code is [MIT licensed](LICENSE). Vido 2 no longer includes Vue. The Vue 1.0
 
 ## Progress avatar
 
-`avatars/gavin-happy.png` is a compact happy chibi portrait based on the user's supplied white-haired, lavender-eyed character with the crescent-moon bow. The transparent PNG is separate from the JavaScript; the SVG progress marker positions it. The earlier black-and-white-haired SVG was rejected and removed. Supply your own image URL and `colors` to customize the progress bar.
+The demo uses `avatars/gavin-happy.png`, a 192 × 192 transparent PNG of Gavin's white-haired character with lavender eyes and a crescent-moon bow. The image is separate from the JavaScript and displayed inside the SVG progress marker. Use it as your `avatar` option, or supply your own image URL. Set `colors` separately to change the progress bar's palette.
