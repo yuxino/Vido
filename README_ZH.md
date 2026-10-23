@@ -110,3 +110,7 @@ Vido 代码使用 [MIT 许可](LICENSE)。2.0 不再包含 Vue；Vue 1.0.26 运�
 ## 进度条头像
 
 演示使用 `avatars/gavin-happy.png`，是 Gavin 的白发、淡紫眼睛、月亮蝴蝶结角色头像。图片为 192 × 192 透明 PNG，独立于 JavaScript，由 SVG 进度标记显示。将它的地址传给 `avatar`，或换成自己的图片；进度条配色通过 `colors` 单独设置。
+
+## 旧版 GitHub Pages 演示
+
+[旧版演示](https://yuxino.github.io/Vido/)保留在 `docs/`，从 `main` 发布，与当前的 [Vido 2 官网](https://vido.yuxino.cn)独立。

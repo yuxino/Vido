@@ -110,3 +110,7 @@ Vido code is [MIT licensed](LICENSE). Vido 2 no longer includes Vue. The Vue 1.0
 ## Progress avatar
 
 The demo uses `avatars/gavin-happy.png`, a 192 × 192 transparent PNG of Gavin's white-haired character with lavender eyes and a crescent-moon bow. The image is separate from the JavaScript and displayed inside the SVG progress marker. Use it as your `avatar` option, or supply your own image URL. Set `colors` separately to change the progress bar's palette.
+
+## Legacy GitHub Pages demo
+
+The [legacy demo](https://yuxino.github.io/Vido/) is preserved in `docs/` and published from `main`. It remains separate from the current [Vido 2 website](https://vido.yuxino.cn).
