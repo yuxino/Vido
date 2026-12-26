@@ -16,6 +16,7 @@ var icons = {
   pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="11" width="8" height="6" rx="1"/>',
   retry: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>'
 };
+var isComposing = (e) => e.isComposing || e.keyCode === 229;
 var activePlayers = /* @__PURE__ */ new WeakMap();
 var activeVideos = /* @__PURE__ */ new WeakMap();
 var floorBoundary = (value) => Math.floor(value + Number.EPSILON * value);
@@ -501,7 +502,7 @@ var Vido = class {
     };
     this.on(this.muteButton, "keydown", (event) => {
       const e = event;
-      if (e.altKey || e.ctrlKey || e.metaKey || e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey || e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       e.preventDefault();
       this.volume.value = String(Number(this.volume.value) + (e.key === "ArrowUp" ? 0.05 : -0.05));
       adjustVolume();
@@ -510,6 +511,7 @@ var Vido = class {
     this.on(this.speed, "click", () => this.setSpeedMenu(this.speedMenu.hidden));
     this.on(this.speed, "keydown", (event) => {
       const e = event;
+      if (isComposing(e)) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         this.setSpeedMenu(true);
@@ -522,6 +524,7 @@ var Vido = class {
     });
     this.on(this.speedMenu, "keydown", (event) => {
       const e = event;
+      if (isComposing(e)) return;
       const index = this.speedOptions.indexOf(this.doc.activeElement);
       let next = index;
       if (e.key === "ArrowRight") next = (index + 1) % this.speedOptions.length;
@@ -565,21 +568,20 @@ var Vido = class {
     this.on(this.el, "keydown", (event) => {
       if (event.target !== this.el && event.target !== v) return;
       const e = event;
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === " " || e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        this.toggle();
-      } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
+      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));
         this.sync();
-      } else if (e.key.toLowerCase() === "m") {
-        e.preventDefault();
-        this.muteButton.click();
-      } else if (e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        void this.fullscreen();
+        return;
       }
+      const key = e.key.toLowerCase();
+      if (key !== " " && key !== "k" && key !== "m" && key !== "f") return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (key === "m") this.muteButton.click();
+      else if (key === "f") void this.fullscreen();
+      else this.toggle();
     });
     this.on(this.markerImage, "error", () => {
       this.marker.style.display = "none";
@@ -689,10 +691,12 @@ var Timeline = class {
     if (doc.defaultView) on(doc.defaultView, "blur", () => this.cancel());
     for (const name of ["emptied", "durationchange"]) on(video, name, () => this.cancel());
     on(doc, "keydown", (event) => {
-      if (event.key === "Escape" && this.pending === void 0) this.cancel();
+      const e = event;
+      if (!isComposing(e) && e.key === "Escape" && this.pending === void 0) this.cancel();
     });
     on(seek, "keydown", (event) => {
       const e = event;
+      if (isComposing(e)) return;
       if (e.key === "Escape" && !this.popup.hidden) {
         e.preventDefault();
         e.stopPropagation();

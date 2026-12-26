@@ -288,6 +288,61 @@ test('shortcuts scoped to player surface leave input and page interactions alone
   f.dom.window.document.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
   assert.equal(f.state.playCalls, 0); f.player.destroy();
 });
+function keydown(target, key, options = {}) {
+  const { KeyboardEvent } = target.ownerDocument.defaultView;
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+test('held Space, K, M and F suppress defaults but toggle once per press', () => {
+  const f = fixture();
+  let requests = 0;
+  f.el.requestFullscreen = () => { requests++; };
+  const hold = (target, key) => {
+    assert.equal(keydown(target, key), true);
+    assert.equal(keydown(target, key, { repeat: true }), true);
+  };
+  hold(f.el, ' ');
+  assert.deepEqual([f.state.playCalls, f.state.pauseCalls], [1, 0]);
+  hold(f.el, ' ');
+  assert.deepEqual([f.state.playCalls, f.state.pauseCalls], [1, 1]);
+  hold(f.video, 'K'); hold(f.video, 'k');
+  assert.deepEqual([f.state.playCalls, f.state.pauseCalls], [2, 2]);
+  hold(f.el, 'm'); assert.equal(f.video.muted, true);
+  hold(f.el, 'M'); assert.equal(f.video.muted, false);
+  hold(f.el, 'f'); assert.equal(requests, 1);
+  hold(f.el, 'F'); assert.equal(requests, 2);
+  f.player.destroy();
+});
+test('holding an arrow keeps seeking on the surface and stepping through Shift previews', () => {
+  const f = timeline();
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    keydown(f.el, key); keydown(f.el, key, { repeat: true });
+  }
+  assert.deepEqual(f.writes, [30, 35, 30, 25]);
+  f.seek.focus();
+  keydown(f.seek, 'ArrowRight', { shiftKey: true });
+  keydown(f.seek, 'ArrowRight', { shiftKey: true, repeat: true });
+  assert.equal(f.preview.textContent, '0:27');
+  assert.equal(f.state.currentTime, 25);
+  keydown(f.seek, 'Enter'); assert.equal(f.state.currentTime, 27);
+  f.player.destroy();
+});
+test('IME composition owns its keys, including preview confirmation and dismissal', () => {
+  const f = timeline();
+  f.seek.focus(); f.key('ArrowRight', true);
+  for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+    for (const key of [' ', 'k', 'm', 'f', 'ArrowLeft']) assert.equal(keydown(f.el, key, ime), false);
+    for (const key of ['Enter', 'Escape', 'ArrowRight']) assert.equal(keydown(f.seek, key, { ...ime, shiftKey: true }), false);
+    assert.equal(keydown(f.control('mute'), 'ArrowDown', ime), false);
+    assert.equal(keydown(f.control('speed'), 'ArrowUp', ime), false);
+  }
+  assert.equal(f.preview.hidden, false); assert.equal(f.preview.textContent, '0:26');
+  assert.equal(f.state.playCalls, 0); assert.equal(f.video.muted, false);
+  assert.deepEqual(f.writes, []);
+  f.key('Escape'); assert.equal(f.preview.hidden, true);
+  f.player.destroy();
+});
 test('the same video cannot be mounted in two different containers', () => {
   const f = fixture(), other = f.dom.window.document.createElement('div');
   assert.throws(() => new Vido({ el: other, video: f.video }), /video already has a player/);

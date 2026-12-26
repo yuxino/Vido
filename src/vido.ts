@@ -44,6 +44,8 @@ const icons = {
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitExitFullscreen?: () => void; webkitDisplayingFullscreen?: boolean };
 type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => void | Promise<void> };
 type WebkitDocument = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void | Promise<void> };
+// Some IMEs report 229 on the boundary keydown before isComposing changes.
+const isComposing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
 const activePlayers = new WeakMap<HTMLElement, Vido>();
 const activeVideos = new WeakMap<HTMLVideoElement, Vido>();
 // Avoid dropping a whole second or frame at boundaries such as 0.29 × 100.
@@ -496,7 +498,7 @@ export class Vido {
     };
     this.on(this.muteButton, 'keydown', event => {
       const e = event as KeyboardEvent;
-      if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
       this.volume.value = String(Number(this.volume.value) + (e.key === 'ArrowUp' ? 0.05 : -0.05));
       adjustVolume();
@@ -505,6 +507,7 @@ export class Vido {
     this.on(this.speed, 'click', () => this.setSpeedMenu(this.speedMenu.hidden));
     this.on(this.speed, 'keydown', event => {
       const e = event as KeyboardEvent;
+      if (isComposing(e)) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setSpeedMenu(true); }
     });
     for (const option of this.speedOptions) this.on(option, 'click', () => {
@@ -512,6 +515,7 @@ export class Vido {
     });
     this.on(this.speedMenu, 'keydown', event => {
       const e = event as KeyboardEvent;
+      if (isComposing(e)) return;
       const index = this.speedOptions.indexOf(this.doc.activeElement as HTMLButtonElement);
       let next = index;
       if (e.key === 'ArrowRight') next = (index + 1) % this.speedOptions.length;
@@ -539,11 +543,21 @@ export class Vido {
     this.on(this.el, 'keydown', event => {
       if (event.target !== this.el && event.target !== v) return;
       const e = event as KeyboardEvent;
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); this.toggle(); }
-      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) { e.preventDefault(); v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5))); this.sync(); }
-      else if (e.key.toLowerCase() === 'm') { e.preventDefault(); this.muteButton.click(); }
-      else if (e.key.toLowerCase() === 'f') { e.preventDefault(); void this.fullscreen(); }
+      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) {
+        e.preventDefault();
+        v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+        this.sync();
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key !== ' ' && key !== 'k' && key !== 'm' && key !== 'f') return;
+      // A held Space must not scroll the page or toggle playback again.
+      e.preventDefault();
+      if (e.repeat) return;
+      if (key === 'm') this.muteButton.click();
+      else if (key === 'f') void this.fullscreen();
+      else this.toggle();
     });
     this.on(this.markerImage, 'error', () => { this.marker.style.display = 'none'; this.el.classList.remove('vido-has-avatar'); });
   }
@@ -656,10 +670,12 @@ class Timeline {
     if (doc.defaultView) on(doc.defaultView, 'blur', () => this.cancel());
     for (const name of ['emptied', 'durationchange']) on(video, name, () => this.cancel());
     on(doc, 'keydown', event => {
-      if ((event as KeyboardEvent).key === 'Escape' && this.pending === undefined) this.cancel();
+      const e = event as KeyboardEvent;
+      if (!isComposing(e) && e.key === 'Escape' && this.pending === undefined) this.cancel();
     });
     on(seek, 'keydown', event => {
       const e = event as KeyboardEvent;
+      if (isComposing(e)) return;
       if (e.key === 'Escape' && !this.popup.hidden) {
         e.preventDefault();
         e.stopPropagation();
