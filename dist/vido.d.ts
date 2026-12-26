@@ -130,8 +130,8 @@ export declare class Vido {
     set src(value: string);
     /** Switch the interface without reloading the media or changing text tracks. */
     setLanguage(lang: 'zh' | 'en'): void;
-    /** Replace media, clearing the old poster and thumbnail sprite. */
-    setSource(src: string, poster?: string, preview?: VidoPreview): void;
+    /** Replace media and reset poster and preview. Omit tracks to keep Vido's subtitles, or pass [] to clear them. */
+    setSource(src: string, poster?: string, preview?: VidoPreview, tracks?: readonly VidoTrack[]): void;
     setTheme(theme: VidoTheme): void;
     destroy(): void;
     private node;
@@ -149,6 +149,7 @@ export declare class Vido {
     private setSpeedMenu;
     private layoutSpeedMenu;
     private label;
+    private replaceTracks;
     private syncCaptions;
     private bindEvents;
     private fullscreen;

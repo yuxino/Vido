@@ -95,11 +95,25 @@ player.setTheme({ colors: false }); // 换回单色。
 
 有字幕轨道时才显示字幕选择。跨域 VTT 需要服务器允许 CORS，并为视频设置 `crossorigin`。画中画和全屏按浏览器能力显示，是否能打开还受权限限制；iPhone 可以使用系统原生全屏。在限制网页音量调节的手机上，用设备音量键。
 
+## 换片时如何处理字幕
+
+同一段视频切换清晰度时，用 `player.src = url` 或省略 `setSource` 的第四个参数，原来的字幕节点会保留。换片时，传入新的字幕列表即可替换 Vido 添加的轨道，传 `[]` 可以清空这些轨道。页面自己提供的轨道始终保留。
+
+第四个参数需要用这份源码构建的播放器。已发布的 2.1.0 下载包只支持前三个参数。
+
+```ts
+player.setSource('/b.mp4', undefined, undefined, [
+  { src: '/b.en.vtt', srclang: 'en', label: 'English', default: true }
+]);
+player.setSource('/b-hd.mp4'); // 保留 B 的字幕。
+player.setSource('/c.mp4', undefined, undefined, []); // 清空 Vido 添加的轨道。
+```
+
 ## 进度条预览
 
 鼠标悬停在进度条上就能看时间，不打断播放。点一下直接跳转。用鼠标或手指拖动时可以先预览，松开才跳转一次。按 Esc 或手势被取消时，播放位置不受影响。只有视频时长有限且大于零时，才能预览和跳转。
 
-要显示缩略图，准备一张雪碧图，创建播放器时传入 `preview`，或换片时用 `setSource(src, poster?, preview?)` 的第三个参数。`setSource(url)` 和 `player.src = url` 都会清除上一段视频的封面和预览图。
+要显示缩略图，准备一张雪碧图，创建播放器时传入 `preview`，或换片时用 `setSource(src, poster?, preview?, tracks?)` 的第三个参数。`setSource(url)` 和 `player.src = url` 都会清除上一段视频的封面和预览图。
 
 ```ts
 player.setSource('/clip.mp4', undefined, {
