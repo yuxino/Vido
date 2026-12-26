@@ -8,6 +8,13 @@ const pkg = require('../package.json');
 const text = file => readFileSync(file, 'utf8');
 const contents = new Set(pkg.files);
 
+test('the package types accept both setSource forms and reject mixed arguments', () => {
+  require('node:child_process').execFileSync(process.execPath, [
+    require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--exactOptionalPropertyTypes',
+    '--target', 'es2020', '--module', 'esnext', '--moduleResolution', 'bundler', '--rootDir', '.', 'tests/set-source.ts'
+  ], { stdio: 'inherit' });
+});
+
 test('player downloads include every local README, demo and entry point dependency', () => {
   const check = file => assert.ok(contents.has(file), 'Missing from download: ' + file);
   for (const file of contents) assert.ok(lstatSync(file).isFile(), file);

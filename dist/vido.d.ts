@@ -36,6 +36,7 @@ export interface VidoOptions extends VidoTheme {
     w?: string | number;
     h?: string | number;
 }
+type SourceOptions = Pick<VidoOptions, 'poster' | 'preview' | 'tracks'>;
 declare const strings: {
     en: {
         player: string;
@@ -120,6 +121,7 @@ export declare class Vido {
     private readonly originalVideoClass;
     private readonly originalRootAttributes;
     private readonly addedTracks;
+    private captionChoice?;
     private destroyed;
     private playRequest;
     private pendingPlay;
@@ -130,6 +132,8 @@ export declare class Vido {
     set src(value: string);
     /** Switch the interface without reloading the media or changing text tracks. */
     setLanguage(lang: 'zh' | 'en'): void;
+    /** Supply poster, preview and tracks together. Omit tracks to keep Vido's subtitles or pass { tracks: [] } to clear them. */
+    setSource(src: string, posterOrOptions?: string | SourceOptions): void;
     /** Replace media, clearing the old poster and thumbnail sprite. */
     setSource(src: string, poster?: string, preview?: VidoPreview): void;
     setTheme(theme: VidoTheme): void;
@@ -149,6 +153,8 @@ export declare class Vido {
     private setSpeedMenu;
     private layoutSpeedMenu;
     private label;
+    private captionTracks;
+    private replaceTracks;
     private syncCaptions;
     private bindEvents;
     private fullscreen;

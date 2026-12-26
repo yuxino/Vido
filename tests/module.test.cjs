@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const { Vido } = require('../dist/vido.cjs');
-function fixture({ nested = true, initialError = null, labels, preview } = {}) {
+function fixture({ nested = true, initialError = null, labels, preview, tracks: initialTracks } = {}) {
   const dom = new JSDOM(`<div id="host" class="host"><p>Keep me</p>${nested ? '<video controls poster="old.jpg"><source src="a.mp4" type="video/mp4"></video>' : ''}</div>`, { url: 'https://example.test/' });
   const { document, Event } = dom.window;
   const el = document.getElementById('host');
@@ -16,9 +16,14 @@ function fixture({ nested = true, initialError = null, labels, preview } = {}) {
   video.pause = () => { state.pauseCalls++; state.paused = true; video.dispatchEvent(new Event('pause')); };
   video.load = () => { state.loadCalls++; state.currentTime = 0; state.duration = NaN; state.error = null; video.dispatchEvent(new Event('emptied')); };
   const tracks = new dom.window.EventTarget();
-  tracks[Symbol.iterator] = function* () {};
+  // Model a browser that enables new default tracks even when another cue is visible.
+  tracks[Symbol.iterator] = function* () {
+    for (const node of video.querySelectorAll('track')) {
+      yield node.track ??= { kind: node.kind, label: node.label, language: node.srclang, mode: node.default ? 'showing' : 'disabled' };
+    }
+  };
   Object.defineProperty(video, 'textTracks', { value: tracks });
-  const player = new Vido({ el, video, lang: 'en', labels, preview });
+  const player = new Vido({ el, video, lang: 'en', labels, preview, tracks: initialTracks });
   const fire = name => video.dispatchEvent(new Event(name));
   const control = name => el.querySelector(`[data-vido-control="${name}"]`);
   return { dom, el, video, state, player, fire, control, Event, tracks };
@@ -278,6 +283,219 @@ test('autoplay always starts muted and options do not discard supplied source no
   assert.equal(f.video.autoplay, true); assert.equal(f.video.muted, true);
   assert.equal(f.video.querySelectorAll('source').length, 1); assert.equal(f.video.querySelectorAll('track').length, 1);
   player.destroy(); assert.equal(f.video.querySelectorAll('track').length, 0);
+});
+const subtitle = label => ({ src: '/' + label + '.vtt', srclang: 'en', label });
+function selectCaption(f, value) {
+  const select = f.control('captions');
+  select.value = String(value);
+  select.dispatchEvent(new f.Event('change'));
+  f.tracks.dispatchEvent(new f.Event('change'));
+}
+const visibleCaptions = f => [...f.tracks].filter(t => ['subtitles', 'captions'].includes(t.kind) && t.mode === 'showing');
+const defaultTrack = label => ({ ...subtitle(label), default: true });
+test('a selected page caption survives replacement without a second showing default', () => {
+  const f = fixture({ tracks: [defaultTrack('A')] });
+  const select = f.control('captions');
+  f.video.insertAdjacentHTML('beforeend', '<track kind="captions" label="Page captions">');
+  f.tracks.dispatchEvent(new f.Event('addtrack'));
+  const [a, host] = f.tracks;
+  assert.deepEqual(visibleCaptions(f), [a]);
+  selectCaption(f, 1);
+  assert.deepEqual(visibleCaptions(f), [host]);
+  select.focus();
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  const b = f.video.querySelector('track[kind="subtitles"]');
+  assert.deepEqual(visibleCaptions(f), [host]);
+  assert.equal(b.default, false);
+  assert.equal(select.selectedOptions[0].text, 'Page captions');
+  assert.equal(f.dom.window.document.activeElement, select);
+  // Simulate delayed automatic selection, even without a default attribute.
+  b.track.mode = 'showing'; b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  selectCaption(f, 1);
+  assert.deepEqual(visibleCaptions(f), [b.track]);
+  assert.equal(select.selectedOptions[0].text, 'B');
+  f.player.destroy();
+});
+test('an externally enabled caption wins regardless of order, without changing other page tracks', () => {
+  const f = fixture({ tracks: [defaultTrack('Same')] });
+  f.video.insertAdjacentHTML('beforeend', '<track kind="captions" label="Same"><track kind="subtitles" label="Script"><track kind="metadata"><track kind="descriptions">');
+  const [a, page, script, metadata, description] = f.tracks;
+  script.mode = metadata.mode = 'hidden'; description.mode = 'showing';
+  f.tracks.dispatchEvent(new f.Event('addtrack'));
+  assert.deepEqual(visibleCaptions(f), [a]);
+  page.mode = 'showing'; f.tracks.dispatchEvent(new f.Event('change'));
+  assert.equal(a.mode, 'disabled'); assert.equal(page.mode, 'showing');
+  assert.equal(f.control('captions').value, '1');
+  selectCaption(f, 0);
+  assert.equal(a.mode, 'showing'); assert.equal(page.mode, 'disabled');
+  assert.equal(script.mode, 'hidden'); assert.equal(metadata.mode, 'hidden'); assert.equal(description.mode, 'showing');
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['B']);
+  assert.equal(f.control('captions').selectedOptions[0].text, 'B');
+  f.player.destroy();
+});
+test('only explicit Off suppresses the next default until the viewer selects captions again', () => {
+  const f = fixture({ tracks: [subtitle('No default')] });
+  assert.equal(f.control('captions').value, '-1');
+  f.player.setSource('a.mp4', { tracks: [defaultTrack('A')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['A']);
+  selectCaption(f, -1); f.player.src = 'a-hd.mp4';
+  const next = defaultTrack('B');
+  f.player.setSource('b.mp4', { tracks: [next] });
+  assert.deepEqual(visibleCaptions(f), []); assert.equal(next.default, true);
+  const b = f.video.querySelector('track');
+  b.track.mode = 'showing'; b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), []); assert.equal(f.control('captions').value, '-1');
+  selectCaption(f, 0);
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['B']);
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['C']);
+  f.player.destroy();
+});
+test('late auto-selection cannot displace a manual track, even after an index change', () => {
+  const f = fixture({ tracks: [defaultTrack('A'), subtitle('B')] });
+  const [a, b] = f.tracks;
+  selectCaption(f, 1);
+  f.video.insertAdjacentHTML('afterbegin', '<track kind="captions" label="Page">');
+  a.mode = 'showing'; f.tracks.dispatchEvent(new f.Event('change'));
+  assert.deepEqual(visibleCaptions(f), [b]); assert.equal(f.control('captions').value, '2');
+  f.video.querySelector('track[label="B"]').remove();
+  // The menu can still refer to the removed track before removetrack is delivered.
+  f.control('captions').dispatchEvent(new f.Event('change'));
+  f.tracks.dispatchEvent(new f.Event('removetrack'));
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['C']);
+  f.player.destroy();
+});
+test('rapid replacement and late events never mutate a removed or surviving page track', () => {
+  const f = fixture();
+  const host = { kind: 'captions', mode: 'showing', label: 'Page' };
+  const nodes = f.tracks[Symbol.iterator];
+  let attached = true;
+  f.tracks[Symbol.iterator] = function* () { yield* nodes(); if (attached) yield host; };
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  const b = f.video.querySelector('track');
+  assert.deepEqual(visibleCaptions(f), [host]);
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  const c = f.video.querySelector('track');
+  b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  attached = false; f.tracks.dispatchEvent(new f.Event('removetrack'));
+  f.player.setSource('d.mp4', { tracks: [defaultTrack('D')] });
+  c.dispatchEvent(new f.Event('load')); f.tracks.dispatchEvent(new f.Event('change'));
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['D']);
+  attached = true; f.tracks.dispatchEvent(new f.Event('addtrack'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  f.player.destroy(); f.tracks.dispatchEvent(new f.Event('change'));
+  assert.equal(host.mode, 'showing'); assert.equal(f.video.querySelector('track'), null);
+});
+test('quality changes keep the same subtitle nodes, selection and Off setting', () => {
+  const f = fixture({ tracks: [subtitle('A'), { ...subtitle('B'), default: true }] });
+  const original = [...f.video.querySelectorAll('track')], select = f.control('captions');
+  select.focus(); selectCaption(f, 1);
+  f.player.src = 'hd.mp4';
+  f.player.setSource('sd.mp4', 'sd.jpg', { src: 'sd.webp', frames: 4, columns: 2 });
+  assert.equal(f.video.querySelectorAll('track')[1], original[1]);
+  assert.equal(original[1].track.mode, 'showing'); assert.equal(select.value, '1');
+  selectCaption(f, -1);
+  f.player.setSource('hd.mp4', undefined, undefined);
+  f.player.setSource('hd.mp4', { poster: 'hd.jpg' });
+  assert.equal(f.video.getAttribute('poster'), 'hd.jpg');
+  assert.equal(f.video.querySelector('track'), original[0]);
+  assert.equal(original[1].track.mode, 'disabled'); assert.equal(select.value, '-1');
+  assert.equal(f.dom.window.document.activeElement, select);
+  f.player.destroy();
+});
+test('source options can update poster, preview and tracks together without changing positional calls', () => {
+  const f = timeline();
+  const sprite = src => ({ src, frames: 4, columns: 2 });
+  const inspect = () => {
+    f.state.duration = 100; f.fire('loadedmetadata'); f.pointer('pointermove', 110);
+    return [f.video.getAttribute('poster'), f.preview.querySelector('img')?.getAttribute('src')];
+  };
+  f.player.setSource('a.mp4', 'a.jpg', sprite('a.webp'));
+  assert.deepEqual(inspect(), ['a.jpg', 'https://example.test/a.webp']);
+  f.player.setSource('b.mp4', { poster: 'b.jpg', preview: sprite('b.webp'), tracks: [subtitle('B')] });
+  assert.deepEqual(inspect(), ['b.jpg', 'https://example.test/b.webp']);
+  const b = f.video.querySelector('track');
+  assert.equal(b.label, 'B');
+  f.player.setSource('hd.mp4', undefined, sprite('hd.webp'));
+  assert.deepEqual(inspect(), [null, 'https://example.test/hd.webp']);
+  assert.equal(f.video.querySelector('track'), b);
+  f.player.setSource('c.mp4', { tracks: [] });
+  assert.deepEqual(inspect(), [null, undefined]); assert.equal(f.video.querySelector('track'), null);
+  f.player.destroy();
+});
+test('explicit source tracks replace subtitles, and clearing the last one moves focus off the hidden control', () => {
+  const f = fixture({ tracks: [subtitle('A')] });
+  const select = f.control('captions'), doc = f.dom.window.document;
+  select.focus(); selectCaption(f, 0);
+  f.player.setSource('b.mp4', { tracks: [{ ...subtitle('B'), srclang: 'zh', default: true }] });
+  assert.deepEqual([...select.options].map(o => o.text), ['Off', 'B']);
+  const b = f.video.querySelector('track');
+  assert.equal(b.getAttribute('src'), '/B.vtt'); assert.equal(b.srclang, 'zh'); assert.equal(b.default, true);
+  assert.equal(doc.activeElement, select);
+  selectCaption(f, 0);
+  assert.equal(b.track.mode, 'showing'); assert.ok(f.el.querySelector('.vido-subtitled'));
+  f.player.setSource('c.mp4', { tracks: [] });
+  assert.equal(f.video.querySelector('track'), null); assert.equal(f.el.querySelector('.vido-subtitled'), null);
+  assert.equal(select.hidden, true); assert.equal(doc.activeElement, f.control('play'));
+  assert.equal(f.state.loadCalls, 2); assert.equal(f.state.playCalls, 0);
+  const mute = f.control('mute'); mute.focus();
+  f.player.setSource('d.mp4', { tracks: [subtitle('D')] });
+  f.player.setSource('e.mp4', { tracks: [] });
+  assert.equal(doc.activeElement, mute);
+  f.player.destroy();
+});
+test('replace, clear and destroy leave host tracks and their modes intact', () => {
+  const f = fixture(); f.player.destroy();
+  f.video.insertAdjacentHTML('beforeend', '<track kind="captions" label="Host"><track kind="metadata" label="Data">');
+  const [host, data] = f.video.querySelectorAll('track');
+  const [caption, metadata] = f.tracks;
+  caption.mode = 'showing'; metadata.mode = 'hidden';
+  const programmatic = { kind: 'captions', label: 'Live', mode: 'disabled' };
+  const elements = f.tracks[Symbol.iterator];
+  f.tracks[Symbol.iterator] = function* () { yield* elements(); yield programmatic; };
+  const player = new Vido({ el: f.el, video: f.video, tracks: [subtitle('Host')] });
+  const select = f.control('captions'); select.focus();
+  player.setSource('b.mp4', { tracks: [subtitle('B')] });
+  assert.deepEqual([...select.options].map(o => o.text), ['关闭', 'Host', 'B', 'Live']);
+  player.setSource('c.mp4', { tracks: [] });
+  assert.equal(select.hidden, false); assert.equal(select.value, '0');
+  assert.deepEqual([...select.options].map(o => o.text), ['关闭', 'Host', 'Live']);
+  assert.equal(f.dom.window.document.activeElement, select);
+  player.setSource('d.mp4', { tracks: [subtitle('D')] });
+  player.destroy(); player.destroy(); player.setSource('ignored.mp4', { tracks: [subtitle('ignored')] });
+  assert.equal(f.video.querySelectorAll('track').length, 2);
+  assert.equal(host.parentNode, f.video); assert.equal(data.parentNode, f.video);
+  assert.equal(caption.mode, 'showing'); assert.equal(metadata.mode, 'hidden');
+  assert.equal(programmatic.mode, 'disabled');
+  assert.equal(player.src, 'd.mp4');
+});
+test('rapid switches listen only to the current subtitle, even when loads finish out of order', () => {
+  const f = fixture({ tracks: [subtitle('A')] }), select = f.control('captions');
+  const a = f.video.querySelector('track');
+  f.player.setSource('b.mp4', { tracks: [subtitle('B')] });
+  const b = f.video.querySelector('track');
+  f.player.setSource('c.mp4', { tracks: [subtitle('C')] });
+  const c = f.video.querySelector('track');
+  assert.equal(c.label, 'C'); assert.equal(f.video.querySelectorAll('track').length, 1);
+  c.track.mode = 'showing'; c.dispatchEvent(new f.Event('load'));
+  assert.equal(select.selectedOptions[0].text, 'C');
+  selectCaption(f, -1);
+  const off = select.options[0];
+  for (const old of [b, a]) old.dispatchEvent(new f.Event('load'));
+  assert.equal(select.options[0], off);
+  for (const name of ['removetrack', 'addtrack', 'change']) f.tracks.dispatchEvent(new f.Event(name));
+  assert.equal(select.value, '-1'); assert.equal(c.track.mode, 'disabled');
+  assert.deepEqual([...select.options].map(o => o.text), ['Off', 'C']);
+  const lastOff = select.options[0];
+  f.player.destroy();
+  assert.equal(c.parentNode, null);
+  f.video.append(c); c.track.mode = 'showing'; c.dispatchEvent(new f.Event('load'));
+  f.tracks.dispatchEvent(new f.Event('change'));
+  assert.equal(select.options[0], lastOff); assert.equal(select.value, '-1');
 });
 test('shortcuts scoped to player surface leave input and page interactions alone', () => {
   const f = fixture(); f.state.duration = 100; f.state.currentTime = 20; f.fire('loadedmetadata');

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vido · Source and subtitle checks</title>
+<link rel="stylesheet" href="../dist/vido.css">
+<style>
+  body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui; }
+  video { max-width: 100%; }
+  fieldset { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; padding: 0; }
+  fieldset button { padding: .4rem .7rem; }
+</style>
+<h1>Source and subtitle checks</h1>
+<div id="player"><video controls muted playsinline></video></div>
+<p>Each source uses the same silent clip. Play to read the selected cue. Turn off A before switching quality to check the Off setting.</p>
+<fieldset id="actions">
+  <button id="a">A</button>
+  <button id="quality">Keep tracks</button>
+  <button id="b">B + preview</button>
+  <button id="c">Clear tracks</button>
+  <button id="rapid">A → B → C</button>
+  <button id="destroy">Destroy</button>
+</fieldset>
+<p><label><input id="host" type="checkbox"> Add a page-owned track</label></p>
+<script src="../dist/vido.min.js"></script>
+<script>
+  const byId = id => document.getElementById(id);
+  const clip = '../docs/media/vido-motion.mp4';
+  const cue = label => ({
+    label, srclang: 'en',
+    src: URL.createObjectURL(new Blob(['WEBVTT\n\n00:00.000 --> 00:09.000\n' + label + '\n'], { type: 'text/vtt' }))
+  });
+  const a = { ...cue('Subtitle A'), default: true }, b = { ...cue('Subtitle B'), default: true };
+  const host = Object.assign(document.createElement('track'), cue('Page captions'), { kind: 'captions' });
+  const player = new Vido({ el: byId('player'), lang: 'en', src: clip + '?a', tracks: [a] });
+  byId('host').onchange = event => event.target.checked ? player.video.append(host) : host.remove();
+  byId('a').onclick = () => player.setSource(clip + '?a', { tracks: [a] });
+  byId('quality').onclick = () => player.setSource(clip + '?quality');
+  byId('b').onclick = () => player.setSource(clip + '?b', {
+    tracks: [b], poster: '../docs/media/vido-motion.jpg',
+    preview: { src: '../docs/media/vido-frames.jpg', frames: 15, columns: 4 }
+  });
+  byId('c').onclick = () => player.setSource(clip + '?c', { tracks: [] });
+  byId('rapid').onclick = () => { for (const id of ['a', 'b', 'c']) byId(id).click(); };
+  byId('destroy').onclick = () => { player.destroy(); byId('actions').disabled = true; };
+</script>
+</html>

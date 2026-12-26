@@ -186,16 +186,7 @@ var Vido = class {
     this.surface.append(this.status);
     this.shell.append(controls);
     target.append(this.shell);
-    for (const track of options.tracks ?? []) {
-      const element = this.node("track");
-      element.kind = "subtitles";
-      element.src = track.src;
-      element.srclang = track.srclang;
-      element.label = track.label;
-      element.default = !!track.default;
-      this.video.append(element);
-      this.addedTracks.push(element);
-    }
+    this.replaceTracks(options.tracks ?? []);
     this.bindEvents();
     this.setTheme(options);
     this.sync();
@@ -227,9 +218,9 @@ var Vido = class {
     this.message(this.statusKey);
     this.sync();
   }
-  /** Replace media, clearing the old poster and thumbnail sprite. */
-  setSource(src, poster, preview) {
+  setSource(src, source, sprite) {
     if (this.destroyed) return;
+    const { poster, preview, tracks } = source && typeof source === "object" ? source : { poster: source, preview: sprite };
     this.generation++;
     this.playRequest++;
     this.pendingPlay = false;
@@ -238,11 +229,14 @@ var Vido = class {
     if (this.doc.activeElement === this.seek || this.doc.activeElement === this.retry) this.playButton.focus({ preventScroll: true });
     this.video.pause();
     this.video.removeAttribute("src");
+    const updateTracks = Array.isArray(tracks);
+    if (updateTracks) this.replaceTracks(tracks);
     if (src) this.video.src = src;
     if (poster) this.video.poster = poster;
     else this.video.removeAttribute("poster");
     this.message("");
     this.video.load();
+    if (updateTracks) this.syncCaptions();
     this.sync();
   }
   setTheme(theme) {
@@ -295,7 +289,8 @@ var Vido = class {
     this.menuObserver?.disconnect();
     this.cleanup.splice(0).forEach((remove) => remove());
     this.exitPresentation();
-    for (const track of this.addedTracks) track.remove();
+    this.captionChoice = void 0;
+    this.replaceTracks([]);
     if (wasPending || !this.supplied) this.video.pause();
     if (this.supplied) {
       this.video.controls = true;
@@ -355,9 +350,9 @@ var Vido = class {
     option.textContent = label;
     return option;
   }
-  on(target, name, callback) {
-    target.addEventListener(name, callback);
-    this.cleanup.push(() => target.removeEventListener(name, callback));
+  on(target, name, callback, capture = false) {
+    target.addEventListener(name, callback, capture);
+    this.cleanup.push(() => target.removeEventListener(name, callback, capture));
   }
   message(key) {
     this.statusKey = key;
@@ -468,8 +463,39 @@ var Vido = class {
     button.title = label;
     button.setAttribute("aria-label", label);
   }
+  captionTracks() {
+    return Array.from(this.video.textTracks).filter((t) => t.kind === "subtitles" || t.kind === "captions");
+  }
+  replaceTracks(tracks) {
+    for (const element of this.addedTracks.splice(0)) {
+      if (element.parentNode === this.video) element.remove();
+    }
+    if (!tracks.length) return;
+    let allowDefault = this.captionChoice !== null && !this.captionTracks().some((t) => t.mode === "showing");
+    for (const track of tracks) {
+      const element = this.node("track");
+      element.kind = "subtitles";
+      element.src = track.src;
+      element.srclang = track.srclang;
+      element.label = track.label;
+      element.default = allowDefault && !!track.default;
+      if (element.default) allowDefault = false;
+      this.addedTracks.push(element);
+      this.video.append(element);
+    }
+  }
   syncCaptions() {
-    const tracks = Array.from(this.video.textTracks).filter((t) => t.kind === "subtitles" || t.kind === "captions");
+    const tracks = this.captionTracks();
+    const visible = tracks.filter((t) => t.mode === "showing");
+    if (this.captionChoice && !visible.includes(this.captionChoice)) this.captionChoice = void 0;
+    if (visible.length > 1 || visible.length && this.captionChoice === null) {
+      const owned = new Set(this.addedTracks.filter((el) => el.parentNode === this.video).map((el) => el.track));
+      const page = visible.find((t) => !owned.has(t));
+      if (page) this.captionChoice = void 0;
+      const keep = page ?? (this.captionChoice === void 0 ? visible[0] : this.captionChoice);
+      for (const t of visible) if (t !== keep && owned.has(t)) t.mode = "disabled";
+    }
+    if (!tracks.length && this.doc.activeElement === this.captions) this.playButton.focus({ preventScroll: true });
     this.captions.replaceChildren(this.option("-1", this.labels.off));
     tracks.forEach((track, index) => this.captions.add(this.option(String(index), track.label || track.language || String(index + 1))));
     this.captions.hidden = this.captions.parentElement.hidden = !tracks.length;
@@ -574,11 +600,17 @@ var Vido = class {
     this.on(this.doc, "focusin", (event) => {
       if (!this.speed.parentElement?.contains(event.target)) this.setSpeedMenu(false);
     });
-    this.on(this.captions, "change", () => Array.from(v.textTracks).filter((t) => t.kind === "subtitles" || t.kind === "captions").forEach((track, i) => {
-      track.mode = i === Number(this.captions.value) ? "showing" : "disabled";
-    }));
+    this.on(this.captions, "change", () => {
+      const tracks = this.captionTracks(), selected = tracks[Number(this.captions.value)];
+      if (!selected && this.captions.value !== "-1") return this.syncCaptions();
+      this.captionChoice = selected ?? null;
+      for (const t of tracks) if (t !== selected && t.mode === "showing") t.mode = "disabled";
+      if (selected) selected.mode = "showing";
+    });
     for (const name of ["addtrack", "removetrack", "change"]) this.on(v.textTracks, name, () => this.syncCaptions());
-    for (const track of v.querySelectorAll("track")) this.on(track, "load", () => this.syncCaptions());
+    this.on(v, "load", (event) => {
+      if (event.target.tagName === "TRACK") this.syncCaptions();
+    }, true);
     this.on(this.fullButton, "click", () => {
       void this.fullscreen();
     });

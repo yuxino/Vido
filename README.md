@@ -95,11 +95,24 @@ Only the progress rail changes: slightly thicker, with small separators between 
 
 Subtitles appear in a native select only when caption/subtitle tracks exist. Cross-origin VTT needs appropriate CORS headers and the video's `crossorigin` attribute. Picture-in-picture and fullscreen buttons appear when their APIs are available; actual use also depends on browser permissions. On iPhone, fullscreen can use the native video player. Device buttons control volume where mobile browsers restrict it.
 
+## Subtitles when changing sources
+
+When switching quality, omit `tracks` or use `player.src = url` to keep the subtitles. For a different video, replace or clear the tracks Vido added. Tracks supplied by the page stay in place. If page captions are showing or the viewer chose Off, a new default track stays available in the menu without turning itself on.
+
+```ts
+player.setSource('/b.mp4', {
+  tracks: [{ src: '/b.en.vtt', srclang: 'en', label: 'English' }]
+});
+player.setSource('/c.mp4', { tracks: [] });
+```
+
+The same object accepts `poster` and `preview`. This form requires a build from this checkout. The 2.1.0 downloads support `setSource(src, poster?, preview?)`.
+
 ## Timeline previews
 
 Hover over the timeline to check a time without interrupting playback. Click or tap to seek. Drag with a mouse or finger to preview, then release to seek once. Escape or a cancelled gesture discards the preview. Seeking and previews require a finite, positive duration.
 
-For thumbnails, supply a single sprite in `preview` at construction or as the third argument to `setSource(src, poster?, preview?)`. Both `setSource(url)` and `player.src = url` clear the previous poster and sprite.
+For thumbnails, supply a single sprite in `preview` at construction or when changing sources. Both `setSource(url)` and `player.src = url` clear the previous poster and sprite.
 
 ```ts
 player.setSource('/clip.mp4', undefined, {

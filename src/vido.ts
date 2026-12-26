@@ -27,6 +27,7 @@ export interface VidoOptions extends VidoTheme {
   w?: string | number;
   h?: string | number;
 }
+type SourceOptions = Pick<VidoOptions, 'poster' | 'preview' | 'tracks'>;
 const strings = {
   en: { player: 'Vido video player', play: 'Play', pause: 'Pause', seek: 'Playback position', seekHint: 'Shift + Left or Right to preview by one second, Enter to seek, Escape to cancel.', preview: 'Preview', mute: 'Mute', unmute: 'Unmute', volume: 'Volume', fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', speed: 'Playback speed', captions: 'Captions', off: 'Off', pip: 'Picture in picture', exitPip: 'Exit picture in picture', error: 'This video could not load. Check the address or connection.', playDenied: 'Playback could not start. Press play to try again.', unavailable: 'This action is unavailable in your browser.', loading: 'Loading video…', retry: 'Retry', live: 'Live' },
   zh: { player: 'Vido 视频播放器', play: '播放', pause: '暂停', seek: '播放进度', seekHint: '按 Shift 加左右键逐秒预览，回车跳转，Esc 取消。', preview: '预览', mute: '静音', unmute: '取消静音', volume: '音量', fullscreen: '全屏', exitFullscreen: '退出全屏', speed: '播放速度', captions: '字幕', off: '关闭', pip: '画中画', exitPip: '退出画中画', error: '视频没能加载，请检查地址或网络。', playDenied: '还没能开始播放，请再按一次播放。', unavailable: '此浏览器暂时无法完成这个操作。', loading: '视频加载中…', retry: '重试', live: '直播' }
@@ -99,6 +100,8 @@ export class Vido {
   private readonly originalVideoClass: string;
   private readonly originalRootAttributes: Array<[string, string | null]>;
   private readonly addedTracks: HTMLTrackElement[] = [];
+  // Only an explicit Off is null. An empty menu still allows a future default.
+  private captionChoice?: TextTrack | null;
   private destroyed = false;
   private playRequest = 0;
   private pendingPlay = false;
@@ -225,11 +228,7 @@ export class Vido {
     this.surface.append(this.status);
     this.shell.append(controls);
     target.append(this.shell);
-    for (const track of options.tracks ?? []) {
-      const element = this.node('track');
-      element.kind = 'subtitles'; element.src = track.src; element.srclang = track.srclang; element.label = track.label; element.default = !!track.default;
-      this.video.append(element); this.addedTracks.push(element);
-    }
+    this.replaceTracks(options.tracks ?? []);
     this.bindEvents();
     this.setTheme(options);
     this.sync();
@@ -260,20 +259,29 @@ export class Vido {
     this.sync();
   }
 
+  // Include the optional poster for existing overrides. Parameters and call use the last overload.
+  /** Supply poster, preview and tracks together. Omit tracks to keep Vido's subtitles or pass { tracks: [] } to clear them. */
+  setSource(src: string, posterOrOptions?: string | SourceOptions): void;
   /** Replace media, clearing the old poster and thumbnail sprite. */
-  setSource(src: string, poster?: string, preview?: VidoPreview): void {
+  setSource(src: string, poster?: string, preview?: VidoPreview): void;
+  setSource(src: string, source?: string | SourceOptions, sprite?: VidoPreview): void {
     if (this.destroyed) return;
+    const { poster, preview, tracks }: SourceOptions = source && typeof source === 'object'
+      ? source : { poster: source, preview: sprite };
     this.generation++; this.playRequest++; this.pendingPlay = false;
     this.timeline.reset(preview);
     this.setSpeedMenu(false, this.speedMenu.contains(this.doc.activeElement));
     if (this.doc.activeElement === this.seek || this.doc.activeElement === this.retry) this.playButton.focus({ preventScroll: true });
     this.video.pause();
     this.video.removeAttribute('src');
+    const updateTracks = Array.isArray(tracks);
+    if (updateTracks) this.replaceTracks(tracks);
     if (src) this.video.src = src;
     if (poster) this.video.poster = poster;
     else this.video.removeAttribute('poster');
     this.message('');
     this.video.load();
+    if (updateTracks) this.syncCaptions();
     this.sync();
   }
 
@@ -326,7 +334,8 @@ export class Vido {
     this.menuObserver?.disconnect();
     this.cleanup.splice(0).forEach(remove => remove());
     this.exitPresentation();
-    for (const track of this.addedTracks) track.remove();
+    this.captionChoice = undefined;
+    this.replaceTracks([]);
     if (wasPending || !this.supplied) this.video.pause();
     // Native controls remain useful after framework unmounts or enhancement removal.
     if (this.supplied) {
@@ -367,8 +376,8 @@ export class Vido {
   private option(value: string, label: string): HTMLOptionElement {
     const option = this.node('option'); option.value = value; option.textContent = label; return option;
   }
-  private on(target: EventTarget, name: string, callback: (event: Event) => void): void {
-    target.addEventListener(name, callback); this.cleanup.push(() => target.removeEventListener(name, callback));
+  private on(target: EventTarget, name: string, callback: (event: Event) => void, capture = false): void {
+    target.addEventListener(name, callback, capture); this.cleanup.push(() => target.removeEventListener(name, callback, capture));
   }
   private message(key: Vido['statusKey']): void {
     this.statusKey = key;
@@ -467,8 +476,37 @@ export class Vido {
     this.speedMenu.style.maxHeight = `${Math.max(40, available - lift)}px`;
   }
   private label(button: HTMLButtonElement | HTMLSelectElement, label: string): void { button.title = label; button.setAttribute('aria-label', label); }
+  private captionTracks(): TextTrack[] {
+    return Array.from(this.video.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions');
+  }
+  private replaceTracks(tracks: readonly VidoTrack[]): void {
+    for (const element of this.addedTracks.splice(0)) {
+      if (element.parentNode === this.video) element.remove();
+    }
+    if (!tracks.length) return;
+    // The remaining tracks belong to the page. A new default must not displace its visible captions.
+    let allowDefault = this.captionChoice !== null && !this.captionTracks().some(t => t.mode === 'showing');
+    for (const track of tracks) {
+      const element = this.node('track');
+      element.kind = 'subtitles'; element.src = track.src; element.srclang = track.srclang; element.label = track.label;
+      element.default = allowDefault && !!track.default;
+      if (element.default) allowDefault = false;
+      this.addedTracks.push(element); this.video.append(element);
+    }
+  }
   private syncCaptions(): void {
-    const tracks = Array.from(this.video.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions');
+    const tracks = this.captionTracks();
+    const visible = tracks.filter(t => t.mode === 'showing');
+    if (this.captionChoice && !visible.includes(this.captionChoice)) this.captionChoice = undefined;
+    // Native auto-selection can run after insertion. Never suppress a page-owned track here.
+    if (visible.length > 1 || (visible.length && this.captionChoice === null)) {
+      const owned = new Set(this.addedTracks.filter(el => el.parentNode === this.video).map(el => el.track));
+      const page = visible.find(t => !owned.has(t));
+      if (page) this.captionChoice = undefined;
+      const keep = page ?? (this.captionChoice === undefined ? visible[0] : this.captionChoice);
+      for (const t of visible) if (t !== keep && owned.has(t)) t.mode = 'disabled';
+    }
+    if (!tracks.length && this.doc.activeElement === this.captions) this.playButton.focus({ preventScroll: true });
     this.captions.replaceChildren(this.option('-1', this.labels.off));
     tracks.forEach((track, index) => this.captions.add(this.option(String(index), track.label || track.language || String(index + 1))));
     this.captions.hidden = this.captions.parentElement!.hidden = !tracks.length;
@@ -534,9 +572,16 @@ export class Vido {
     this.on(this.doc, 'focusin', event => {
       if (!this.speed.parentElement?.contains(event.target as Node)) this.setSpeedMenu(false);
     });
-    this.on(this.captions, 'change', () => Array.from(v.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions').forEach((track, i) => { track.mode = i === Number(this.captions.value) ? 'showing' : 'disabled'; }));
+    this.on(this.captions, 'change', () => {
+      const tracks = this.captionTracks(), selected = tracks[Number(this.captions.value)];
+      if (!selected && this.captions.value !== '-1') return this.syncCaptions();
+      this.captionChoice = selected ?? null;
+      for (const t of tracks) if (t !== selected && t.mode === 'showing') t.mode = 'disabled';
+      if (selected) selected.mode = 'showing';
+    });
     for (const name of ['addtrack', 'removetrack', 'change']) this.on(v.textTracks, name, () => this.syncCaptions());
-    for (const track of v.querySelectorAll('track')) this.on(track, 'load', () => this.syncCaptions());
+    // Track loads do not bubble. Capture them without retaining detached tracks.
+    this.on(v, 'load', event => { if ((event.target as Element).tagName === 'TRACK') this.syncCaptions(); }, true);
     this.on(this.fullButton, 'click', () => { void this.fullscreen(); });
     this.on(this.pipButton, 'click', () => { void this.pictureInPicture(); });
     for (const name of ['fullscreenchange', 'webkitfullscreenchange']) this.on(this.doc, name, () => { this.timeline.cancel(); this.sync(); });
