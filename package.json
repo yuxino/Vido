@@ -1,6 +1,6 @@
 {
   "name": "vido",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "A framework-free web video player with a customizable progress avatar.",
   "type": "module",
   "main": "dist/vido.cjs",
@@ -17,12 +17,25 @@
     "./avatars/*": "./avatars/*"
   },
   "files": [
-    "dist",
     "LICENSE",
     "README.md",
     "README_ZH.md",
+    "avatars/gavin-happy.png",
+    "demo/demo.js",
+    "demo/index.html",
+    "dist/vido.cjs",
+    "dist/vido.css",
+    "dist/vido.d.ts",
+    "dist/vido.js",
+    "dist/vido.min.css",
+    "dist/vido.min.js",
+    "docs/brand-artwork.md",
+    "docs/media/vido-frames.jpg",
+    "docs/media/vido-motion.jpg",
+    "docs/media/vido-motion.mp4",
     "docs/migration-v2.md",
-    "avatars"
+    "docs/vido-avatar.png",
+    "tests/regression.html"
   ],
   "sideEffects": [
     "**/*.css"

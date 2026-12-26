@@ -9,25 +9,27 @@
 
 Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
-## Try it
+## Try Vido 2.1.0
+
+Download `vido-2.1.0.zip` or `vido-2.1.0.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
+
+Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails, the bundled avatar and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
 
 ```bash
-npm install
-npm test
-npm start
+python3 -m http.server 4321 --bind 127.0.0.1
 ```
 
-Open [the local demo](http://127.0.0.1:4321/demo/index.html). It starts paused and muted. The build produces ESM, CommonJS, browser-global JavaScript and TypeScript declarations. The browser runtime has an enforced 15 KiB gzip budget; each build reports its current size.
+Open the [local demo](http://127.0.0.1:4321/demo/index.html) or the [browser regression page](http://127.0.0.1:4321/tests/regression.html).
 
 ## Add a player
 
-For a website, keep a native video in the HTML so it also works before JavaScript loads:
+This example runs from an HTML file next to `dist/` on the local server. The native video also works before JavaScript loads.
 
 ```html
 <link rel="stylesheet" href="dist/vido.css">
 <div id="player">
-  <video controls playsinline preload="metadata" poster="/poster.webp">
-    <source src="/movie.mp4" type="video/mp4">
+  <video controls playsinline preload="metadata" poster="docs/media/vido-motion.jpg">
+    <source src="docs/media/vido-motion.mp4" type="video/mp4">
   </video>
 </div>
 <script type="module">
@@ -35,12 +37,15 @@ For a website, keep a native video in the HTML so it also works before JavaScrip
   const player = new Vido({
     el: '#player',
     lang: 'en',
-    avatar: '/my-avatar.svg'
+    avatar: 'avatars/gavin-happy.png',
+    preview: { src: 'docs/media/vido-frames.jpg', frames: 15, columns: 4 }
   });
 </script>
 ```
 
-The constructor also accepts an empty container with `src`, or an explicit `video` element. Existing `<source>` and `<track>` elements stay intact. For a plain script, load `dist/vido.min.js` and use `new vido(...)` or `new Vido(...)`. With a package/bundler, import the class from `vido` and CSS from `vido/style.css`.
+The constructor also accepts an empty container with `src`, or an explicit `video` element. Existing `<source>` and `<track>` elements stay intact. For a plain script, load `dist/vido.min.js` and use `new vido(...)` or `new Vido(...)`.
+
+**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.1.0.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
 
 ```ts
 import Vido from 'vido';
@@ -120,19 +125,23 @@ Stable `data-vido-control` selectors: `player`, `play`, `seek`, `mute`, `volume`
 
 ## Checks and migration
 
-`npm test` checks module/SSR compatibility, native-state synchronization, preserved video nodes, destruction, stale play promises, recovery and safe avatar URLs. `npm run build` verifies types and the runtime budget. [The browser regression page](http://127.0.0.1:4321/tests/regression.html) exercises DOM behavior in a real browser; use the demo for actual decoding, audio, fullscreen and device checks. Automated DOM tests do not prove playback compatibility.
+**Source checkout only.** With development dependencies in place, run `npm test` at the repository root to build and test the player. `npm run build` generates ESM, CommonJS, browser globals and TypeScript declarations, checks types and enforces the 15 KiB gzip budget for the browser runtime.
+
+After the build, `python3 scripts/package-player.py <new-directory>` creates the ZIP, TGZ and `SHA256SUMS` locally.
+
+The regression page checks DOM behavior. Use the demo to test decoding and fullscreen on target devices. Audio checks require a separate clip with sound.
 
 See [the 1.x → 2.0 migration notes](docs/migration-v2.md). Vue model methods and old `.v-*` CSS internals are intentionally gone.
 
 ## Demo media and license
 
-The demo uses the original Vido sample, [初音未来 千本樱（电音版）](https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4), from [BV19t41187z2](https://www.bilibili.com/video/BV19t41187z2/). It loads that external URL directly; the repository does not bundle or modify the video.
+The demo includes *The evening train* (《晚班列车》), an original silent animation used with permission. It loads the video (`vido-motion.mp4`), poster (`vido-motion.jpg`) and preview sprite (`vido-frames.jpg`, 15 frames in 4 columns) from the local `docs/media/` folder.
 
-Vido code is [MIT licensed](LICENSE). Vido 2 no longer includes Vue. The Vue 1.0.26 runtime and its MIT copyright notice remain in historical 1.x revisions, not in the 2.0 distribution. Artwork is documented in [brand artwork notes](docs/brand-artwork.md).
+Vido code is [MIT licensed](LICENSE). Only the legacy GitHub Pages demo still loads Vue 1.0.26. Artwork is documented in [brand artwork notes](docs/brand-artwork.md).
 
 ## Progress avatar
 
-The demo uses `avatars/gavin-happy.png`, a 192 × 192 transparent PNG of Gavin's white-haired character with lavender eyes and a crescent-moon bow. The image is separate from the JavaScript and displayed inside the SVG progress marker. Use it as your `avatar` option, or supply your own image URL. Set `colors` separately to change the progress bar's palette.
+Over HTTP, the demo uses `avatars/gavin-happy.png`, a 192 × 192 transparent PNG of Gavin's white-haired character with lavender eyes and a crescent-moon bow. The image is separate from the JavaScript and displayed inside the SVG progress marker. Use it as your `avatar` option, or supply your own image URL. Set `colors` separately to change the progress bar's palette.
 
 ## Legacy GitHub Pages demo
 

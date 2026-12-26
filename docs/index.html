@@ -6,7 +6,6 @@
     <title>vido by yuxino</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" type="text/css" href="stylesheets/normalize.css" media="screen">
-    <link href='https://fonts.googleapis.com/css?family=Open+Sans:400,700' rel='stylesheet' type='text/css'>
     <link rel="stylesheet" type="text/css" href="stylesheets/stylesheet.css" media="screen">
     <link rel="stylesheet" type="text/css" href="stylesheets/github-light.css" media="screen">
     <script type="text/javascript" src="js/vue.min.js"></script>
@@ -18,10 +17,11 @@
         //New Video
         vi = new vido({
             el: "#V-Video",
-            src: "https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4",
-            w: "640px",
-            h: "360px",
-            autoplay: true,
+            src: "media/vido-motion.mp4",
+            poster: "media/vido-motion.jpg",
+            w: "100%",
+            h: "auto",
+            autoplay: false,
             muted: true,
             playsinline: true
         });
@@ -32,14 +32,14 @@
 <body>
     <section class="page-header">
         <h1 class="project-name">vido - Beautiful video</h1>
-        <h2 class="project-tagline">Demo of vido</h2>
+        <h2 class="project-tagline">Legacy player · The evening train (silent)</h2>
         <a href="https://github.com/yuxino/vido" class="btn">View on GitHub</a>
-        <a href="https://github.com/yuxino/vido/zipball/main" class="btn">Download .zip</a>
-        <a href="https://github.com/yuxino/vido/tarball/main" class="btn">Download .tar.gz</a>
+        <a href="https://github.com/yuxino/Vido/releases" class="btn">Player downloads</a>
+        <a href="https://vido.yuxino.cn" class="btn">Vido 2</a>
     </section>
     <section class="main-content">
-        <div style="width:700px;margin:0 auto;">
-            <div id="V-Video" class="v-video"></div>
+        <div style="max-width:640px;margin:0 auto;">
+            <div id="V-Video" class="v-video" style="aspect-ratio:16/9"></div>
         </div>
         <footer class="site-footer">
             <span class="site-footer-owner"><a href="https://github.com/yuxino/vido">vido</a> is maintained by <a href="https://github.com/yuxino">yuxino</a>.</span>

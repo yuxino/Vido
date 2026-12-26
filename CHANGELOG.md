@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+- Preview times and optional sprite frames without interrupting playback. Drag to seek on release or use Shift + Left/Right, Enter and Escape on the timeline.
+- Fit controls to the embed, preserve captions and playback across language changes, and handle held shortcuts and input methods.
+- Ship matching ZIP and TGZ player downloads with the local silent demo *The evening train*, TypeScript declarations, both READMEs and their artwork.
+
 ## 2.0.1
 
 - Add a customizable multi-color progress track.
@@ -18,7 +24,7 @@ This is a major version. Vue model methods, AMD and old `.v-*` styling internals
 
 ## 1.0.2
 
-- Restore Vido's original demo video, 初音未来 千本樱（电音版）, at `https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4`.
+- Restore the original demo clip used in the 1.x player.
 - Update the demo title, direct-video fallback and README example; include the restored demo in the downloadable browser bundle.
 - Keep the player runtime and all control, accessibility and fullscreen fixes from 1.0.1 unchanged.
 
