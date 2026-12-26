@@ -14,11 +14,18 @@ export interface VidoTrack {
     label: string;
     default?: boolean;
 }
+/** A single row-major sprite of equal-duration, equally sized frames. */
+export interface VidoPreview {
+    src: string;
+    frames: number;
+    columns: number;
+}
 export interface VidoOptions extends VidoTheme {
     el: HTMLElement | string;
     video?: HTMLVideoElement;
     src?: string;
     poster?: string;
+    preview?: VidoPreview;
     autoplay?: boolean;
     muted?: boolean;
     loop?: boolean;
@@ -35,6 +42,8 @@ declare const strings: {
         play: string;
         pause: string;
         seek: string;
+        seekHint: string;
+        preview: string;
         mute: string;
         unmute: string;
         volume: string;
@@ -57,6 +66,8 @@ declare const strings: {
         play: string;
         pause: string;
         seek: string;
+        seekHint: string;
+        preview: string;
         mute: string;
         unmute: string;
         volume: string;
@@ -81,6 +92,8 @@ export declare class Vido {
     readonly video: HTMLVideoElement;
     private readonly doc;
     private readonly labels;
+    private readonly overrides;
+    private readonly timeline;
     private readonly cleanup;
     private readonly shell;
     private readonly surface;
@@ -92,9 +105,11 @@ export declare class Vido {
     private readonly pipButton;
     private readonly speed;
     private readonly speedMenu;
+    private menuObserver?;
     private readonly speedOptions;
     private readonly captions;
-    private readonly time;
+    private readonly elapsed;
+    private readonly total;
     private readonly status;
     private readonly statusText;
     private readonly retry;
@@ -109,12 +124,14 @@ export declare class Vido {
     private playRequest;
     private pendingPlay;
     private generation;
-    private errorVisible;
+    private statusKey;
     constructor(options: VidoOptions);
     get src(): string;
     set src(value: string);
-    /** Replace media and clear the old poster unless a new poster is supplied. */
-    setSource(src: string, poster?: string): void;
+    /** Switch the interface without reloading the media or changing text tracks. */
+    setLanguage(lang: 'zh' | 'en'): void;
+    /** Replace media, clearing the old poster and thumbnail sprite. */
+    setSource(src: string, poster?: string, preview?: VidoPreview): void;
     setTheme(theme: VidoTheme): void;
     destroy(): void;
     private node;
@@ -127,8 +144,10 @@ export declare class Vido {
     private message;
     private play;
     private toggle;
+    private syncProgress;
     private sync;
     private setSpeedMenu;
+    private layoutSpeedMenu;
     private label;
     private syncCaptions;
     private bindEvents;

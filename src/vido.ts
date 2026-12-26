@@ -9,11 +9,14 @@ export interface VidoTheme {
   motion?: boolean;
 }
 export interface VidoTrack { src: string; srclang: string; label: string; default?: boolean }
+/** A single row-major sprite of equal-duration, equally sized frames. */
+export interface VidoPreview { src: string; frames: number; columns: number }
 export interface VidoOptions extends VidoTheme {
   el: HTMLElement | string;
   video?: HTMLVideoElement;
   src?: string;
   poster?: string;
+  preview?: VidoPreview;
   autoplay?: boolean;
   muted?: boolean;
   loop?: boolean;
@@ -25,8 +28,8 @@ export interface VidoOptions extends VidoTheme {
   h?: string | number;
 }
 const strings = {
-  en: { player: 'Vido video player', play: 'Play', pause: 'Pause', seek: 'Playback position', mute: 'Mute', unmute: 'Unmute', volume: 'Volume', fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', speed: 'Playback speed', captions: 'Captions', off: 'Off', pip: 'Picture in picture', exitPip: 'Exit picture in picture', error: 'This video could not load. Check the address or connection.', playDenied: 'Playback could not start. Press play to try again.', unavailable: 'This action is unavailable in your browser.', loading: 'Loading video…', retry: 'Retry', live: 'Live' },
-  zh: { player: 'Vido 视频播放器', play: '播放', pause: '暂停', seek: '播放进度', mute: '静音', unmute: '取消静音', volume: '音量', fullscreen: '全屏', exitFullscreen: '退出全屏', speed: '播放速度', captions: '字幕', off: '关闭', pip: '画中画', exitPip: '退出画中画', error: '视频没能加载，请检查地址或网络。', playDenied: '还没能开始播放，请再按一次播放。', unavailable: '此浏览器暂时无法完成这个操作。', loading: '视频加载中…', retry: '重试', live: '直播' }
+  en: { player: 'Vido video player', play: 'Play', pause: 'Pause', seek: 'Playback position', seekHint: 'Shift + Left or Right to preview by one second, Enter to seek, Escape to cancel.', preview: 'Preview', mute: 'Mute', unmute: 'Unmute', volume: 'Volume', fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', speed: 'Playback speed', captions: 'Captions', off: 'Off', pip: 'Picture in picture', exitPip: 'Exit picture in picture', error: 'This video could not load. Check the address or connection.', playDenied: 'Playback could not start. Press play to try again.', unavailable: 'This action is unavailable in your browser.', loading: 'Loading video…', retry: 'Retry', live: 'Live' },
+  zh: { player: 'Vido 视频播放器', play: '播放', pause: '暂停', seek: '播放进度', seekHint: '按 Shift 加左右键逐秒预览，回车跳转，Esc 取消。', preview: '预览', mute: '静音', unmute: '取消静音', volume: '音量', fullscreen: '全屏', exitFullscreen: '退出全屏', speed: '播放速度', captions: '字幕', off: '关闭', pip: '画中画', exitPip: '退出画中画', error: '视频没能加载，请检查地址或网络。', playDenied: '还没能开始播放，请再按一次播放。', unavailable: '此浏览器暂时无法完成这个操作。', loading: '视频加载中…', retry: '重试', live: '直播' }
 };
 const icons = {
   play: '<path d="m9 5 11 7-11 7Z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
@@ -34,6 +37,7 @@ const icons = {
   muted: '<path d="M11 5 6 9H3v6h3l5 4Zm5 4 5 6m0-6-5 6"/>',
   fullscreen: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
   exitFullscreen: '<path d="M3 8h5V3m8 0v5h5M8 21v-5H3m13 5v-5h5"/>',
+  captions: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 10a2.5 2.5 0 1 0 0 4m8-4a2.5 2.5 0 1 0 0 4"/>',
   pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="11" width="8" height="6" rx="1"/>',
   retry: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>'
 };
@@ -42,11 +46,22 @@ type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => void | Prom
 type WebkitDocument = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void | Promise<void> };
 const activePlayers = new WeakMap<HTMLElement, Vido>();
 const activeVideos = new WeakMap<HTMLVideoElement, Vido>();
+// Avoid dropping a whole second or frame at boundaries such as 0.29 × 100.
+const floorBoundary = (value: number) => Math.floor(value + Number.EPSILON * value);
 const formatTime = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-  const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  const s = floorBoundary(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return `${h ? `${h}:` : ''}${h ? String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}`;
 };
+
+function imageURL(src: unknown, doc: Document): string {
+  if (typeof src !== 'string' || !src.trim()) return '';
+  try {
+    const parsed = new URL(src, doc.baseURI);
+    if (['https:', 'http:', 'blob:'].includes(parsed.protocol) || /^data:image\/(?:svg\+xml|png|jpeg|webp|gif|avif);/i.test(src)) return parsed.href;
+  } catch { /* Use the plain progress dot or time label. */ }
+  return '';
+}
 
 /** Enhance a native video. Importing the module is safe during server rendering. */
 export class Vido {
@@ -54,6 +69,8 @@ export class Vido {
   readonly video: HTMLVideoElement;
   private readonly doc: Document;
   private readonly labels: typeof strings.en;
+  private readonly overrides: VidoOptions['labels'];
+  private readonly timeline: Timeline;
   private readonly cleanup: Array<() => void> = [];
   private readonly shell: HTMLDivElement;
   private readonly surface: HTMLDivElement;
@@ -65,9 +82,11 @@ export class Vido {
   private readonly pipButton: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   private readonly speedMenu: HTMLDivElement;
+  private menuObserver?: ResizeObserver;
   private readonly speedOptions: HTMLButtonElement[] = [];
   private readonly captions: HTMLSelectElement;
-  private readonly time: HTMLSpanElement;
+  private readonly elapsed: HTMLSpanElement;
+  private readonly total: HTMLSpanElement;
   private readonly status: HTMLDivElement;
   private readonly statusText: HTMLSpanElement;
   private readonly retry: HTMLButtonElement;
@@ -82,7 +101,7 @@ export class Vido {
   private playRequest = 0;
   private pendingPlay = false;
   private generation = 0;
-  private errorVisible = false;
+  private statusKey: 'error' | 'loading' | 'playDenied' | 'unavailable' | '' = '';
 
   constructor(options: VidoOptions) {
     if (!options?.el) throw new Error('vido: el is required');
@@ -93,7 +112,8 @@ export class Vido {
     if (target.tagName === 'VIDEO') throw new Error('vido: el must be a container; pass the video with the video option');
     this.el = target;
     this.doc = target.ownerDocument;
-    this.labels = { ...strings[options.lang ?? 'zh'], ...options.labels };
+    this.overrides = { ...options.labels };
+    this.labels = { ...strings[options.lang ?? 'zh'], ...this.overrides };
     const existing = options.video ?? target.querySelector('video');
     if (existing && existing.tagName !== 'VIDEO') throw new Error('vido: video must be an HTMLVideoElement');
     if (existing && activeVideos.has(existing)) throw new Error('vido: video already has a player; destroy it before mounting again');
@@ -144,12 +164,18 @@ export class Vido {
     this.marker.append(this.markerImage);
     progress.append(this.marker, this.seek);
     controls.append(progress);
+    this.timeline = new Timeline(this.el, this.video, this.seek, this.surface, this.labels, options.preview, this.on.bind(this), () => this.syncProgress());
     const row = this.node('div', 'vido-toolbar');
     this.playButton = this.button('play', this.labels.play, 'play');
     this.muteButton = this.button('mute', this.labels.mute, 'volume');
     this.volume = this.range('volume', this.labels.volume, '1', '0.01');
     this.volume.classList.add('vido-volume');
-    this.time = this.node('span', 'vido-time');
+    const time = this.node('span', 'vido-time');
+    this.elapsed = this.node('span');
+    this.total = this.node('span');
+    const separator = this.node('span', 'vido-divider');
+    separator.textContent = ' / ';
+    time.append(this.elapsed, separator, this.total);
     const speedControl = this.node('div', 'vido-speed');
     this.speed = this.node('button', 'vido-button vido-speed-trigger');
     this.speed.type = 'button';
@@ -177,11 +203,14 @@ export class Vido {
     speedControl.append(this.speed, this.speedMenu);
     this.captions = this.select('captions', this.labels.captions);
     this.captions.classList.add('vido-captions');
+    const captionControl = this.node('div', 'vido-caption-control');
+    this.icon(captionControl, 'captions');
+    captionControl.append(this.captions);
     this.fullButton = this.button('fullscreen', this.labels.fullscreen, 'fullscreen');
     this.pipButton = this.button('pip', this.labels.pip, 'pip');
     this.pipButton.hidden = !this.doc.pictureInPictureEnabled || typeof this.video.requestPictureInPicture !== 'function' || this.video.disablePictureInPicture;
     this.fullButton.hidden = !(target.requestFullscreen || (target as WebkitElement).webkitRequestFullscreen || (this.video as WebkitVideo).webkitEnterFullscreen);
-    row.append(this.playButton, this.muteButton, this.volume, this.time, speedControl, this.captions, this.pipButton, this.fullButton);
+    row.append(this.playButton, this.muteButton, this.volume, time, speedControl, captionControl, this.pipButton, this.fullButton);
     controls.append(row);
     this.status = this.node('div', 'vido-status');
     this.status.setAttribute('data-vido-role', 'status');
@@ -203,7 +232,7 @@ export class Vido {
     this.setTheme(options);
     this.sync();
     this.syncCaptions();
-    this.message(this.video.error ? this.labels.error : '', !!this.video.error);
+    this.message(this.video.error ? 'error' : '');
     activePlayers.set(target, this);
     activeVideos.set(this.video, this);
   }
@@ -211,10 +240,31 @@ export class Vido {
   get src(): string { return this.video.getAttribute('src') ?? this.video.currentSrc; }
   set src(value: string) { this.setSource(value); }
 
-  /** Replace media and clear the old poster unless a new poster is supplied. */
-  setSource(src: string, poster?: string): void {
+  /** Switch the interface without reloading the media or changing text tracks. */
+  setLanguage(lang: 'zh' | 'en'): void {
+    if (this.destroyed) return;
+    const labels = Object.assign(this.labels, strings[lang], this.overrides);
+    this.el.setAttribute('aria-label', labels.player);
+    this.seek.setAttribute('aria-label', labels.seek);
+    this.seek.setAttribute('aria-description', labels.seekHint);
+    this.volume.setAttribute('aria-label', labels.volume);
+    this.label(this.captions, labels.captions);
+    this.captions.options[0].textContent = labels.off;
+    this.speedMenu.setAttribute('aria-label', labels.speed);
+    this.speedMenu.firstElementChild!.textContent = labels.speed;
+    this.label(this.retry, labels.retry);
+    this.retry.lastChild!.textContent = labels.retry;
+    this.message(this.statusKey);
+    this.sync();
+  }
+
+  /** Replace media, clearing the old poster and thumbnail sprite. */
+  setSource(src: string, poster?: string, preview?: VidoPreview): void {
     if (this.destroyed) return;
     this.generation++; this.playRequest++; this.pendingPlay = false;
+    this.timeline.reset(preview);
+    this.setSpeedMenu(false, this.speedMenu.contains(this.doc.activeElement));
+    if (this.doc.activeElement === this.seek || this.doc.activeElement === this.retry) this.playButton.focus({ preventScroll: true });
     this.video.pause();
     this.video.removeAttribute('src');
     if (src) this.video.src = src;
@@ -257,13 +307,7 @@ export class Vido {
     }
     if (theme.motion !== undefined) this.el.dataset.vidoMotion = String(theme.motion);
     if (theme.avatar !== undefined) {
-      let url = '';
-      if (theme.avatar) {
-        try {
-          const parsed = new URL(theme.avatar, this.doc.baseURI);
-          if (['https:', 'http:', 'blob:'].includes(parsed.protocol) || /^data:image\/(?:svg\+xml|png|jpeg|webp|gif|avif);/i.test(theme.avatar)) url = parsed.href;
-        } catch { /* Invalid image URLs leave the usable plain progress dot. */ }
-      }
+      const url = imageURL(theme.avatar, this.doc);
       this.markerImage.setAttribute('href', url);
       this.marker.style.display = url ? '' : 'none';
       this.el.classList.toggle('vido-has-avatar', !!url);
@@ -275,6 +319,9 @@ export class Vido {
     if (this.destroyed) return;
     const wasPending = this.pendingPlay;
     this.destroyed = true; this.generation++; this.playRequest++; this.pendingPlay = false;
+    const hadFocus = this.shell.contains(this.doc.activeElement);
+    this.timeline.reset();
+    this.menuObserver?.disconnect();
     this.cleanup.splice(0).forEach(remove => remove());
     this.exitPresentation();
     for (const track of this.addedTracks) track.remove();
@@ -287,6 +334,7 @@ export class Vido {
       else this.el.insertBefore(this.video, this.shell);
     }
     this.shell.remove();
+    if (hadFocus) (this.supplied ? this.video : this.el).focus({ preventScroll: true });
     for (const [name, value] of this.originalRootAttributes) {
       if (value === null) this.el.removeAttribute(name); else this.el.setAttribute(name, value);
     }
@@ -297,7 +345,7 @@ export class Vido {
   private node<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTMLElementTagNameMap[K] {
     const element = this.doc.createElement(tag); element.className = className; return element;
   }
-  private icon(button: HTMLButtonElement, name: keyof typeof icons): void {
+  private icon(button: HTMLElement, name: keyof typeof icons): void {
     if (button.dataset.vidoIcon === name) return;
     button.dataset.vidoIcon = name;
     // Only our static icon paths are parsed. User images never enter this markup.
@@ -320,17 +368,19 @@ export class Vido {
   private on(target: EventTarget, name: string, callback: (event: Event) => void): void {
     target.addEventListener(name, callback); this.cleanup.push(() => target.removeEventListener(name, callback));
   }
-  private message(text: string, error = false): void {
-    this.errorVisible = error;
-    this.status.dataset.vidoLoading = String(text === this.labels.loading);
-    this.statusText.textContent = text; this.status.hidden = !text; this.retry.hidden = !error;
+  private message(key: Vido['statusKey']): void {
+    this.statusKey = key;
+    this.status.dataset.vidoLoading = String(key === 'loading');
+    this.statusText.textContent = key ? this.labels[key] : '';
+    this.status.hidden = !key;
+    this.retry.hidden = key !== 'error';
   }
   private async play(): Promise<void> {
     const request = ++this.playRequest, generation = this.generation;
     this.pendingPlay = true; this.message('');
     try { await this.video.play(); }
     catch (error) {
-      if (!this.destroyed && request === this.playRequest && generation === this.generation && (error as Error)?.name !== 'AbortError') this.message(this.labels.playDenied);
+      if (!this.destroyed && request === this.playRequest && generation === this.generation && (error as Error)?.name !== 'AbortError') this.message('playDenied');
     } finally {
       if (!this.destroyed && request === this.playRequest && generation === this.generation) { this.pendingPlay = false; this.sync(); }
     }
@@ -341,23 +391,29 @@ export class Vido {
     else if (this.video.error) { this.video.load(); void this.play(); }
     else void this.play();
   }
-  private sync(): void {
+  private syncProgress(): void {
     if (this.destroyed) return;
     const v = this.video, duration = v.duration;
     const valid = Number.isFinite(duration) && duration > 0;
-    const ratio = valid ? Math.min(1, Math.max(0, v.currentTime / duration)) : 0;
-    this.el.style.setProperty('--vido-progress', `${ratio * 100}%`);
-    this.el.dataset.vidoState = v.paused || v.ended ? 'paused' : 'playing';
-    this.seek.disabled = !valid || !!v.error;
-    this.seek.value = String(ratio * 1000);
-    this.seek.setAttribute('aria-valuetext', `${formatTime(v.currentTime)} / ${formatTime(duration)}`);
-    this.time.textContent = `${formatTime(v.currentTime)} / ${duration === Infinity ? this.labels.live : formatTime(duration)}`;
+    this.timeline.sync();
+    const elapsed = formatTime(v.currentTime), total = duration === Infinity ? this.labels.live : formatTime(duration);
+    if (this.elapsed.textContent !== elapsed) this.elapsed.textContent = elapsed;
+    if (this.total.textContent !== total) {
+      this.total.textContent = total;
+      this.total.parentElement!.classList.toggle('vido-long-time', total.length > 4);
+    }
     let buffered = 0;
     if (valid) for (let i = 0; i < v.buffered.length; i++) {
       if (v.buffered.start(i) <= v.currentTime && v.buffered.end(i) >= v.currentTime) buffered = v.buffered.end(i) / duration;
     }
     this.el.style.setProperty('--vido-buffer', `${Math.min(1, buffered) * 100}%`);
+  }
+  private sync(): void {
+    if (this.destroyed) return;
+    this.syncProgress();
+    const v = this.video;
     const paused = v.paused || v.ended;
+    this.el.dataset.vidoState = paused ? 'paused' : 'playing';
     this.icon(this.playButton, paused ? 'play' : 'pause');
     this.label(this.playButton, paused ? this.labels.play : this.labels.pause);
     const muted = v.muted || v.volume === 0;
@@ -377,42 +433,75 @@ export class Vido {
     this.pipButton.setAttribute('aria-pressed', String(this.doc.pictureInPictureElement === v));
   }
   private setSpeedMenu(open: boolean, restoreFocus = false): void {
+    if (!open && this.speedMenu.hidden) return;
     this.speedMenu.hidden = !open;
     this.speed.setAttribute('aria-expanded', String(open));
     if (open) {
+      this.timeline.cancel();
       const controls = this.speed.closest('.vido-controls') as HTMLElement;
       const background = this.doc.defaultView?.getComputedStyle(controls).backgroundColor;
       if (background && background !== 'rgba(0, 0, 0, 0)') this.speedMenu.style.setProperty('--vido-menu-paper', background);
       const ink = this.doc.defaultView?.getComputedStyle(this.speed).color;
       if (ink) this.speedMenu.style.setProperty('--vido-menu-ink', ink);
-      const available = this.speed.getBoundingClientRect().top - this.el.getBoundingClientRect().top - 12;
-      this.speedMenu.style.maxHeight = `${Math.max(40, available)}px`;
+      this.layoutSpeedMenu();
+      const Observer = this.doc.defaultView?.ResizeObserver;
+      if (Observer) {
+        this.menuObserver ??= new Observer(() => this.layoutSpeedMenu());
+        this.menuObserver.observe(this.surface);
+      }
       (this.speedOptions.find(option => Number(option.value) === this.video.playbackRate) ?? this.speedOptions[0]).focus();
-    } else if (restoreFocus) this.speed.focus();
+    } else {
+      this.menuObserver?.disconnect();
+      if (restoreFocus) this.speed.focus();
+    }
   }
-  private label(button: HTMLButtonElement, label: string): void { button.title = label; button.setAttribute('aria-label', label); }
+  private layoutSpeedMenu(): void {
+    if (this.destroyed || this.speedMenu.hidden) return;
+    const anchor = this.speedMenu.offsetParent as HTMLElement | null;
+    const available = (anchor ?? this.speed).getBoundingClientRect().top - this.el.getBoundingClientRect().top - 12;
+    // Where space permits, leave the lower caption lines unobstructed.
+    const lift = this.captions.value === '-1' ? 0 : Math.max(0, Math.min(available - 110, 38 + this.surface.clientHeight * 0.24));
+    this.speedMenu.style.bottom = `calc(100% + ${10 + lift}px)`;
+    this.speedMenu.style.maxHeight = `${Math.max(40, available - lift)}px`;
+  }
+  private label(button: HTMLButtonElement | HTMLSelectElement, label: string): void { button.title = label; button.setAttribute('aria-label', label); }
   private syncCaptions(): void {
     const tracks = Array.from(this.video.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions');
     this.captions.replaceChildren(this.option('-1', this.labels.off));
     tracks.forEach((track, index) => this.captions.add(this.option(String(index), track.label || track.language || String(index + 1))));
-    this.captions.hidden = !tracks.length;
+    this.captions.hidden = this.captions.parentElement!.hidden = !tracks.length;
     this.captions.value = String(tracks.findIndex(track => track.mode === 'showing'));
+    const showing = this.captions.value !== '-1';
+    this.captions.parentElement!.classList.toggle('vido-caption-on', showing);
+    this.surface.classList.toggle('vido-subtitled', showing);
   }
   private bindEvents(): void {
     const v = this.video;
-    for (const name of ['timeupdate', 'durationchange', 'progress', 'volumechange', 'ratechange', 'play', 'pause', 'ended', 'loadedmetadata', 'enterpictureinpicture', 'leavepictureinpicture', 'webkitbeginfullscreen', 'webkitendfullscreen']) this.on(v, name, () => this.sync());
+    for (const name of ['timeupdate', 'progress']) this.on(v, name, () => this.syncProgress());
+    for (const name of ['durationchange', 'volumechange', 'ratechange', 'play', 'pause', 'ended', 'loadedmetadata', 'enterpictureinpicture', 'leavepictureinpicture', 'webkitbeginfullscreen', 'webkitendfullscreen']) this.on(v, name, () => this.sync());
     for (const name of ['playing', 'canplay', 'loadeddata']) this.on(v, name, () => { if (!v.error) this.message(''); });
-    this.on(v, 'play', () => { if (v.readyState < 3 && !this.errorVisible) this.message(this.labels.loading); });
-    this.on(v, 'waiting', () => { if (!v.paused && !this.errorVisible) this.message(this.labels.loading); });
-    this.on(v, 'pause', () => { if (!this.errorVisible) this.message(''); });
+    this.on(v, 'play', () => { if (v.readyState < 3 && this.statusKey !== 'error') this.message('loading'); });
+    this.on(v, 'waiting', () => { if (!v.paused && this.statusKey !== 'error') this.message('loading'); });
+    this.on(v, 'pause', () => { if (this.statusKey !== 'error') this.message(''); });
     this.on(v, 'emptied', () => { this.playRequest++; this.pendingPlay = false; this.message(''); this.sync(); });
-    this.on(v, 'error', () => { this.playRequest++; this.pendingPlay = false; this.message(this.labels.error, true); this.sync(); });
+    this.on(v, 'error', () => { this.playRequest++; this.pendingPlay = false; this.message('error'); this.sync(); });
     this.on(this.playButton, 'click', () => this.toggle());
     this.on(v, 'click', () => this.toggle());
     this.on(this.retry, 'click', () => { v.load(); void this.play(); });
-    this.on(this.seek, 'input', () => { if (!this.seek.disabled) { v.currentTime = Number(this.seek.value) / 1000 * v.duration; this.sync(); } });
     this.on(this.muteButton, 'click', () => { if (v.muted || !v.volume) { if (!v.volume) v.volume = 1; v.muted = false; } else v.muted = true; this.sync(); });
-    this.on(this.volume, 'input', () => { v.volume = Number(this.volume.value); v.muted = v.volume === 0; this.sync(); });
+    const adjustVolume = () => {
+      v.volume = Number(this.volume.value);
+      v.muted = v.volume === 0;
+      this.sync();
+    };
+    this.on(this.muteButton, 'keydown', event => {
+      const e = event as KeyboardEvent;
+      if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      this.volume.value = String(Number(this.volume.value) + (e.key === 'ArrowUp' ? 0.05 : -0.05));
+      adjustVolume();
+    });
+    this.on(this.volume, 'input', adjustVolume);
     this.on(this.speed, 'click', () => this.setSpeedMenu(this.speedMenu.hidden));
     this.on(this.speed, 'keydown', event => {
       const e = event as KeyboardEvent;
@@ -446,13 +535,13 @@ export class Vido {
     for (const track of v.querySelectorAll('track')) this.on(track, 'load', () => this.syncCaptions());
     this.on(this.fullButton, 'click', () => { void this.fullscreen(); });
     this.on(this.pipButton, 'click', () => { void this.pictureInPicture(); });
-    for (const name of ['fullscreenchange', 'webkitfullscreenchange']) this.on(this.doc, name, () => this.sync());
+    for (const name of ['fullscreenchange', 'webkitfullscreenchange']) this.on(this.doc, name, () => { this.timeline.cancel(); this.sync(); });
     this.on(this.el, 'keydown', event => {
       if (event.target !== this.el && event.target !== v) return;
       const e = event as KeyboardEvent;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); this.toggle(); }
-      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.seek.disabled) { e.preventDefault(); v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5))); this.sync(); }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) { e.preventDefault(); v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5))); this.sync(); }
       else if (e.key.toLowerCase() === 'm') { e.preventDefault(); this.muteButton.click(); }
       else if (e.key.toLowerCase() === 'f') { e.preventDefault(); void this.fullscreen(); }
     });
@@ -468,7 +557,7 @@ export class Vido {
       else if (target.webkitRequestFullscreen) await target.webkitRequestFullscreen();
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
       else throw new Error('unavailable');
-    } catch { if (!this.destroyed && generation === this.generation) this.message(this.labels.unavailable); }
+    } catch { if (!this.destroyed && generation === this.generation) this.message('unavailable'); }
     if (this.destroyed && !activeVideos.has(this.video)) this.exitPresentation();
   }
   private async pictureInPicture(): Promise<void> {
@@ -476,7 +565,7 @@ export class Vido {
     try {
       if (this.doc.pictureInPictureElement === this.video) await this.doc.exitPictureInPicture();
       else await this.video.requestPictureInPicture();
-    } catch { if (!this.destroyed && generation === this.generation) this.message(this.labels.unavailable); }
+    } catch { if (!this.destroyed && generation === this.generation) this.message('unavailable'); }
     if (this.destroyed && !activeVideos.has(this.video)) this.exitPresentation();
   }
   private exitPresentation(): void {
@@ -493,3 +582,204 @@ export class Vido {
   }
 }
 export default Vido;
+
+/** The video clock stays authoritative until a drag or keyboard preview is confirmed. */
+class Timeline {
+  private readonly popup: HTMLDivElement;
+  private readonly frame: HTMLDivElement;
+  private readonly time: HTMLSpanElement;
+  private readonly tick: HTMLDivElement;
+  private image?: HTMLImageElement;
+  private pointer?: number;
+  private pending?: number;
+
+  constructor(
+    private root: HTMLElement,
+    private video: HTMLVideoElement,
+    private seek: HTMLInputElement,
+    surface: HTMLElement,
+    private labels: typeof strings.en,
+    private sprite: VidoPreview | undefined,
+    on: (target: EventTarget, name: string, callback: (event: Event) => void) => void,
+    private onCommit: () => void,
+  ) {
+    const doc = video.ownerDocument;
+    this.popup = doc.createElement('div');
+    this.popup.className = 'vido-preview';
+    this.popup.setAttribute('aria-hidden', 'true');
+    this.frame = doc.createElement('div');
+    this.frame.className = 'vido-frame';
+    this.time = doc.createElement('span');
+    this.popup.append(this.frame, this.time);
+    const layer = doc.createElement('div');
+    layer.className = 'vido-preview-layer';
+    layer.append(this.popup);
+    surface.append(layer);
+    this.tick = doc.createElement('div');
+    this.tick.className = 'vido-tick';
+    seek.before(this.tick);
+    this.popup.hidden = this.frame.hidden = this.tick.hidden = true;
+    seek.setAttribute('aria-description', labels.seekHint);
+    seek.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight Enter Escape');
+
+    // Some touch browsers fire native range input even after pointerdown is
+    // cancelled. Route pointers through the rail and keep the range for keys/AT.
+    const rail = seek.parentElement!;
+    if (doc.defaultView?.PointerEvent) rail.classList.add('vido-pointer');
+    on(rail, 'pointerdown', event => {
+      const e = event as PointerEvent;
+      if (!this.available() || e.button !== 0 || e.isPrimary === false || this.pointer !== undefined) return;
+      e.preventDefault();
+      seek.focus({ preventScroll: true });
+      this.pointer = e.pointerId;
+      seek.setPointerCapture?.(e.pointerId);
+      this.move(e);
+    });
+    on(rail, 'pointermove', event => {
+      const e = event as PointerEvent;
+      if (this.pointer === e.pointerId || (this.pending === undefined && e.pointerType !== 'touch' && !e.buttons)) {
+        if (this.pointer === undefined && root.querySelector('.vido-speed-trigger[aria-expanded=true]')) return;
+        this.move(e);
+      }
+    });
+    on(rail, 'pointerleave', () => { if (this.pending === undefined) this.cancel(); });
+    on(rail, 'pointerup', event => {
+      const e = event as PointerEvent;
+      if (this.pointer !== e.pointerId) return;
+      this.move(e);
+      if (this.pending !== undefined) this.commit(this.pending);
+    });
+    for (const name of ['pointercancel', 'lostpointercapture']) on(rail, name, event => {
+      if (this.pointer === (event as PointerEvent).pointerId) this.cancel();
+    });
+    on(seek, 'blur', () => this.cancel());
+    if (doc.defaultView) on(doc.defaultView, 'blur', () => this.cancel());
+    for (const name of ['emptied', 'durationchange']) on(video, name, () => this.cancel());
+    on(doc, 'keydown', event => {
+      if ((event as KeyboardEvent).key === 'Escape' && this.pending === undefined) this.cancel();
+    });
+    on(seek, 'keydown', event => {
+      const e = event as KeyboardEvent;
+      if (e.key === 'Escape' && !this.popup.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cancel();
+      } else if (this.pointer === undefined && this.available() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault();
+          const next = (this.pending ?? video.currentTime) + (e.key === 'ArrowRight' ? 1 : -1);
+          this.show(Math.max(0, Math.min(next, video.duration)), true);
+        } else if (e.key === 'Enter' && this.pending !== undefined) {
+          e.preventDefault();
+          this.commit(this.pending);
+        }
+      }
+    });
+    // Native keyboard, assistive technology and non-PointerEvent browsers.
+    on(seek, 'input', () => {
+      if (this.pointer === undefined && this.available()) this.commit(Number(seek.value) / 1000 * video.duration);
+    });
+  }
+
+  available(): boolean {
+    return !this.video.error && Number.isFinite(this.video.duration) && this.video.duration > 0;
+  }
+
+  sync(): void {
+    const v = this.video, valid = this.available();
+    this.seek.disabled = !valid;
+    if (!valid || (this.pending !== undefined && this.pending > v.duration)) this.clear();
+    const time = this.pending ?? v.currentTime;
+    const ratio = valid ? Math.min(1, Math.max(0, time / v.duration)) : 0;
+    this.root.style.setProperty('--vido-progress', `${ratio * 100}%`);
+    this.seek.value = String(ratio * 1000);
+    const prefix = this.pending === undefined ? '' : this.labels.preview + ' ';
+    this.seek.setAttribute('aria-valuetext', `${prefix}${formatTime(time)} / ${v.duration === Infinity ? this.labels.live : formatTime(v.duration)}`);
+  }
+
+  private move(e: PointerEvent): void {
+    if (!this.available()) return this.cancel();
+    const { left, width } = this.seek.getBoundingClientRect();
+    if (!width) return this.cancel();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - left) / width));
+    this.show(ratio * this.video.duration, this.pointer !== undefined);
+  }
+
+  private show(time: number, pending: boolean): void {
+    const ratio = time / this.video.duration;
+    if (pending) {
+      this.pending = time;
+      this.sync();
+    }
+    this.tick.hidden = pending;
+    this.tick.style.left = `${ratio * 100}%`;
+    this.popup.hidden = false;
+    this.popup.style.setProperty('--vido-position', String(ratio));
+    const text = formatTime(time);
+    if (this.time.textContent !== text) this.time.textContent = text;
+    const sprite = this.sprite;
+    if (!sprite) return;
+    const { frames, columns } = sprite;
+    if (!this.image) {
+      const src = imageURL(sprite.src, this.video.ownerDocument);
+      if (!src || !Number.isSafeInteger(frames) || frames < 1 || !Number.isSafeInteger(columns) || columns < 1) {
+        this.sprite = undefined;
+        return;
+      }
+      const rows = Math.ceil(frames / columns);
+      const image = this.video.ownerDocument.createElement('img');
+      image.alt = '';
+      image.decoding = 'async';
+      image.referrerPolicy = 'no-referrer';
+      image.onload = () => {
+        if (image.naturalWidth < columns || image.naturalHeight < rows) return;
+        const aspect = image.naturalWidth / columns / (image.naturalHeight / rows);
+        this.frame.style.aspectRatio = String(aspect);
+        this.popup.style.setProperty('--vido-aspect', String(aspect));
+        this.frame.hidden = false;
+        this.popup.classList.add('vido-thumbnail');
+      };
+      image.style.width = `${columns * 100}%`;
+      image.style.height = `${rows * 100}%`;
+      this.frame.append(image);
+      this.image = image;
+      image.src = src;
+    }
+    const index = Math.min(frames - 1, floorBoundary(ratio * frames));
+    this.image.style.left = `-${index % columns * 100}%`;
+    this.image.style.top = `-${Math.floor(index / columns) * 100}%`;
+  }
+
+  private commit(time: number): void {
+    this.clear();
+    if (this.available()) this.video.currentTime = time;
+    this.onCommit();
+  }
+
+  private clear(): void {
+    const id = this.pointer;
+    this.pointer = this.pending = undefined;
+    if (id !== undefined && this.seek.hasPointerCapture?.(id)) this.seek.releasePointerCapture(id);
+    this.popup.hidden = this.tick.hidden = true;
+  }
+
+  cancel(): void {
+    if (this.popup.hidden && this.pointer === undefined) return;
+    this.clear();
+    this.sync();
+  }
+
+  reset(sprite?: VidoPreview): void {
+    this.cancel();
+    if (this.image) {
+      this.image.onload = null;
+      this.image.removeAttribute('src');
+      this.image.remove();
+      this.image = undefined;
+    }
+    this.sprite = sprite;
+    this.popup.classList.remove('vido-thumbnail');
+    this.frame.hidden = true;
+    this.time.textContent = '';
+  }
+}

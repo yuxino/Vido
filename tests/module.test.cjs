@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const { Vido } = require('../dist/vido.cjs');
-function fixture({ nested = true, initialError = null } = {}) {
+function fixture({ nested = true, initialError = null, labels, preview } = {}) {
   const dom = new JSDOM(`<div id="host" class="host"><p>Keep me</p>${nested ? '<video controls poster="old.jpg"><source src="a.mp4" type="video/mp4"></video>' : ''}</div>`, { url: 'https://example.test/' });
   const { document, Event } = dom.window;
   const el = document.getElementById('host');
@@ -18,12 +18,29 @@ function fixture({ nested = true, initialError = null } = {}) {
   const tracks = new dom.window.EventTarget();
   tracks[Symbol.iterator] = function* () {};
   Object.defineProperty(video, 'textTracks', { value: tracks });
-  const player = new Vido({ el, video, lang: 'en' });
+  const player = new Vido({ el, video, lang: 'en', labels, preview });
   const fire = name => video.dispatchEvent(new Event(name));
   const control = name => el.querySelector(`[data-vido-control="${name}"]`);
   return { dom, el, video, state, player, fire, control, Event, tracks };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function timeline(preview) {
+  const f = fixture({ preview }), seek = f.control('seek'), writes = [];
+  f.state.duration = 100; f.state.currentTime = 25; f.fire('loadedmetadata');
+  Object.defineProperty(f.video, 'currentTime', {
+    get: () => f.state.currentTime,
+    set: value => { writes.push(value); f.state.currentTime = value; }
+  });
+  seek.getBoundingClientRect = () => ({ left: 30, width: 200 });
+  seek.setPointerCapture = seek.releasePointerCapture = () => {};
+  const pointer = (type, clientX, pointerType = 'mouse') => {
+    const event = new f.dom.window.MouseEvent(type, { clientX, bubbles: true, cancelable: true });
+    seek.dispatchEvent(Object.assign(event, { isPrimary: true, pointerId: 1, pointerType }));
+  };
+  const key = (key, shiftKey = false) => seek.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+  return { ...f, seek, writes, pointer, key, preview: f.el.querySelector('.vido-preview') };
+}
 
 test('ESM and CJS import without browser globals; browser bundle exports both constructors', async () => {
   assert.equal((await import('../dist/vido.js')).default.name, 'Vido');
@@ -60,6 +77,164 @@ test('native media events drive controls and native seek guards unknown/infinite
   f.video.pause(); assert.equal(f.control('play').getAttribute('aria-label'), 'Play');
   f.state.duration = Infinity; f.fire('durationchange'); assert.equal(f.control('seek').disabled, true);
   assert.match(f.el.textContent, /Live/); f.player.destroy();
+});
+test('hover and drag leave playback running until a single seek on release', () => {
+  const f = timeline();
+  f.video.play();
+  f.pointer('pointermove', 130);
+  assert.equal(f.preview.hidden, false); assert.match(f.preview.textContent, /0:50/);
+  assert.equal(f.seek.value, '250');
+  f.pointer('pointerleave', 240); assert.equal(f.preview.hidden, true);
+  f.pointer('pointerdown', 60); f.pointer('pointermove', 180);
+  f.state.currentTime++; f.fire('timeupdate');
+  assert.match(f.preview.textContent, /1:15/);
+  assert.deepEqual(f.writes, []); assert.equal(f.state.pauseCalls, 0);
+  f.pointer('pointerup', 210); f.pointer('lostpointercapture', 210);
+  assert.deepEqual(f.writes, [90]); assert.equal(f.state.paused, false);
+  f.pointer('pointerdown', 31, 'touch'); f.pointer('pointerup', 31, 'touch');
+  f.pointer('pointerdown', 229, 'touch'); f.pointer('pointerup', 229, 'touch');
+  assert.deepEqual(f.writes, [90, 0.5, 99.5]);
+  f.player.destroy();
+});
+test('cancelling a drag discards the target even when a late release arrives', () => {
+  const f = timeline();
+  for (const cancel of ['pointercancel', 'lostpointercapture', 'blur', 'Escape']) {
+    f.seek.focus(); f.pointer('pointerdown', 200, 'touch');
+    assert.equal(f.preview.hidden, false);
+    if (cancel === 'Escape') f.key(cancel);
+    else if (cancel === 'blur') f.seek.blur();
+    else f.pointer(cancel, 200, 'touch');
+    f.pointer('pointerup', 200, 'touch');
+    assert.equal(f.preview.hidden, true, cancel);
+    assert.equal(f.seek.value, '250', cancel);
+    assert.deepEqual(f.writes, [], cancel);
+  }
+  f.player.destroy();
+});
+test('Shift+arrows preview by seconds, Escape cancels and Enter commits once', () => {
+  const f = timeline();
+  f.seek.focus();
+  assert.equal(f.key('ArrowRight', true), false);
+  f.key('ArrowRight', true);
+  assert.match(f.preview.textContent, /0:27/);
+  assert.match(f.seek.getAttribute('aria-valuetext'), /Preview 0:27/);
+  f.key('Escape'); f.key('Enter');
+  assert.equal(f.preview.hidden, true); assert.deepEqual(f.writes, []);
+  assert.equal(f.seek.getAttribute('aria-valuetext'), '0:25 / 1:40');
+  f.key('ArrowLeft', true); f.key('Enter'); f.key('Enter');
+  assert.deepEqual(f.writes, [24]);
+  assert.equal(f.dom.window.document.activeElement, f.seek);
+  for (const key of ['ArrowLeft', 'Home', 'End']) assert.equal(f.key(key), true);
+  f.player.destroy();
+});
+test('invalid duration, live media and media failure cancel previews and guard all seek paths', () => {
+  const f = timeline();
+  for (const [duration, error] of [[NaN], [Infinity], [0], [100, { code: 4 }]]) {
+    f.state.duration = 100; f.fire('durationchange');
+    f.pointer('pointerdown', 150);
+    f.state.duration = duration; f.state.error = error;
+    f.fire(error ? 'error' : 'durationchange');
+    f.pointer('pointerup', 150); f.pointer('pointermove', 180);
+    f.key('ArrowRight', true); f.key('Enter');
+    f.seek.value = '800'; f.seek.dispatchEvent(new f.Event('input'));
+    assert.equal(f.preview.hidden, true); assert.equal(f.seek.disabled, true);
+    assert.deepEqual(f.writes, []);
+  }
+  f.player.destroy();
+});
+test('an old pointer release cannot seek a replacement source or a restored native video', () => {
+  const f = timeline();
+  f.seek.focus(); f.pointer('pointerdown', 160); f.player.setSource('b.mp4');
+  assert.equal(f.dom.window.document.activeElement, f.control('play'));
+  f.state.duration = 42; f.fire('loadedmetadata'); f.pointer('pointerup', 200);
+  assert.equal(f.preview.hidden, true); assert.deepEqual(f.writes, []);
+  f.pointer('pointerdown', 160); f.player.destroy(); f.pointer('pointerup', 200);
+  assert.deepEqual(f.writes, []); assert.equal(f.video.controls, true);
+});
+test('setLanguage keeps playback, focus, caption selection and labels while translating active status', () => {
+  const f = fixture({ labels: { seek: 'Scrub' } });
+  const track = { kind: 'subtitles', label: 'English', mode: 'showing' };
+  f.tracks[Symbol.iterator] = function* () { yield track; };
+  f.tracks.dispatchEvent(new f.Event('addtrack'));
+  f.state.duration = 100; f.state.currentTime = 25; f.video.playbackRate = 1.5; f.video.play();
+  const captions = f.control('captions'); captions.focus();
+  f.player.setLanguage('zh');
+  assert.equal(f.control('play').title, '暂停'); assert.equal(f.control('seek').getAttribute('aria-label'), 'Scrub');
+  assert.equal(f.dom.window.document.activeElement, captions);
+  assert.equal(captions.options[0].text, '关闭'); assert.equal(captions.value, '0');
+  assert.equal(track.mode, 'showing'); assert.equal(f.video.playbackRate, 1.5);
+  assert.equal(f.state.currentTime, 25); assert.equal(f.state.paused, false);
+  assert.equal(f.state.loadCalls, 0); assert.equal(f.state.pauseCalls, 0);
+  f.state.error = { code: 4 }; f.fire('error'); f.player.setLanguage('en');
+  assert.match(f.el.querySelector('[role=status]').textContent, /video could not load/);
+  assert.equal(f.control('retry').textContent, 'Retry');
+  f.player.destroy();
+});
+test('sprite loads on demand, follows the latest position and never selects a padded cell', () => {
+  const f = timeline({ src: 'frames.webp', frames: 10, columns: 4 });
+  const image = () => f.preview.querySelector('img');
+  assert.equal(image(), null);
+  f.pointer('pointermove', 30);
+  const first = image();
+  assert.equal(first.src, 'https://example.test/frames.webp');
+  assert.equal(first.parentElement.hidden, true);
+  assert.equal(f.preview.textContent, '0:00');
+  f.pointer('pointermove', 230);
+  assert.equal(first, image());
+  Object.defineProperties(first, { naturalWidth: { value: 640 }, naturalHeight: { value: 270 } });
+  first.dispatchEvent(new f.Event('load'));
+  assert.equal(first.parentElement.hidden, false);
+  assert.deepEqual([first.style.width, first.style.height], ['400%', '300%']);
+  assert.deepEqual([parseFloat(first.style.left), parseFloat(first.style.top)], [-100, -200]);
+  f.pointer('pointermove', 110);
+  assert.equal(parseFloat(first.style.top), -100);
+  assert.equal(f.preview.textContent, '0:40');
+  f.player.src = 'local.mp4';
+  assert.equal(f.preview.hidden, true);
+  f.state.duration = 100; f.fire('loadedmetadata'); f.pointer('pointermove', 230);
+  assert.equal(image(), null); assert.equal(f.preview.textContent, '1:40');
+  f.player.destroy();
+});
+test('a failed or stale image never covers the timestamp or retries on every move', () => {
+  const f = timeline({ src: '/slow.webp', frames: 5, columns: 2 });
+  f.pointer('pointermove', 55);
+  const old = f.preview.querySelector('img');
+  f.player.setSource('next.mp4', undefined, { src: '/404.png', frames: 1, columns: 1 });
+  f.state.duration = 100; f.fire('loadedmetadata'); f.pointer('pointermove', 110);
+  const current = f.preview.querySelector('img');
+  assert.notEqual(old, current);
+  Object.defineProperties(old, { naturalWidth: { value: 640 }, naturalHeight: { value: 270 } });
+  old.dispatchEvent(new f.Event('load'));
+  current.dispatchEvent(new f.Event('error'));
+  f.pointer('pointerleave', 180); f.pointer('pointermove', 180);
+  assert.equal(current, f.preview.querySelector('img'));
+  assert.equal(current.parentElement.hidden, true);
+  assert.equal(f.preview.textContent, '1:15');
+  f.player.destroy();
+  assert.equal(current.hasAttribute('src'), false);
+});
+test('invalid sprite URLs or grids fall back to time without creating images', () => {
+  for (const [src, frames, columns] of [['javascript:alert(1)', 2, 1], [' ', 10, 1], ['/x', 0, 1], ['/x', 3, 1.5], ['/x', Infinity, 1]]) {
+    const f = timeline({ src, frames, columns });
+    f.pointer('pointermove', 110);
+    assert.equal(f.preview.textContent, '0:40'); assert.equal(f.preview.querySelector('img'), null);
+    f.player.destroy();
+  }
+});
+test('exact boundaries survive floating-point rounding and stale hover previews dismiss', () => {
+  const f = timeline({ src: '/grid.png', frames: 100, columns: 10 });
+  f.pointer('pointermove', 88); // 29% of 100 seconds
+  assert.equal(f.preview.textContent, '0:29');
+  assert.equal(f.preview.querySelector('img').style.left, '-900%');
+  const doc = f.dom.window.document;
+  doc.body.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(f.preview.hidden, true);
+  f.pointer('pointermove', 88);
+  f.state.duration = 120; f.fire('durationchange'); assert.equal(f.preview.hidden, true);
+  f.state.duration = NaN;
+  f.el.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+  assert.deepEqual(f.writes, []);
+  f.player.destroy();
 });
 test('rejected play gives recoverable feedback; source changes ignore old rejections', async () => {
   const f = fixture(); let reject;
@@ -241,5 +416,16 @@ test('progress updates preserve existing icons and the focused playback control'
   f.fire('timeupdate'); f.fire('volumechange');
   assert.equal(play.firstElementChild, playingIcon);
   assert.equal(f.dom.window.document.activeElement, play);
+  f.player.destroy();
+});
+test('the mute button handles volume steps when the range is hidden in a narrow embed', () => {
+  const f = fixture(), mute = f.control('mute');
+  const press = key => mute.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  mute.focus();
+  press('ArrowDown'); assert.equal(f.video.volume, 0.95);
+  press('ArrowUp'); press('ArrowUp'); assert.equal(f.video.volume, 1);
+  mute.click(); press('ArrowUp'); assert.equal(f.video.volume, 0.05); assert.equal(f.video.muted, false);
+  press('ArrowDown'); assert.equal(f.video.muted, true);
+  assert.equal(f.dom.window.document.activeElement, mute);
   f.player.destroy();
 });
