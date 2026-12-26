@@ -9,9 +9,9 @@
 
 Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
-## Try Vido 2.1.0
+## Try Vido 2.2.0
 
-Download `vido-2.1.0.zip` or `vido-2.1.0.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
+Download `vido-2.2.0.zip` or `vido-2.2.0.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
 
 Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails, the bundled avatar and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
 
@@ -45,7 +45,7 @@ This example runs from an HTML file next to `dist/` on the local server. The nat
 
 The constructor also accepts an empty container with `src`, or an explicit `video` element. Existing `<source>` and `<track>` elements stay intact. For a plain script, load `dist/vido.min.js` and use `new vido(...)` or `new Vido(...)`.
 
-**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.1.0.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
+**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.2.0.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
 
 ```ts
 import Vido from 'vido';
@@ -106,7 +106,7 @@ player.setSource('/b.mp4', {
 player.setSource('/c.mp4', { tracks: [] });
 ```
 
-The same object accepts `poster` and `preview`. This form requires a build from this checkout. The 2.1.0 downloads support `setSource(src, poster?, preview?)`.
+The options object is available in 2.2.0 and also accepts `poster` and `preview`. Omitted artwork is cleared even when subtitles are kept. Existing `setSource(src, poster?, preview?)` calls still work.
 
 ## Timeline previews
 
