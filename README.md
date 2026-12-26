@@ -55,7 +55,9 @@ await player.video.play();
 player.destroy();
 ```
 
-Imports are safe during server rendering. Construct the player after mounting and call `destroy()` when unmounting. There is no iframe or Vue runtime to manage. A supplied video is returned to its original DOM position; source changes and playback position remain. `setSource(url)` and `player.src = url` clear the previous poster; pass a second argument to set a new one. A video created by Vido is removed on destruction. Handle rejection when calling `player.video.play()` yourself.
+Imports are safe during server rendering. Construct the player after mounting and call `destroy()` when unmounting. There is no iframe or Vue runtime to manage. A supplied video returns to its original DOM position with its current source and playback position. Vido removes any video it created. Handle rejection when calling `player.video.play()` yourself.
+
+Use `player.setLanguage('zh')` or `player.setLanguage('en')` to switch the controls in place. Playback, the selected caption track and custom `labels` stay intact.
 
 ## Make it yours
 
@@ -63,7 +65,8 @@ Imports are safe during server rendering. Construct the player after mounting an
 | --- | --- | --- |
 | `el` | Required | A container element or CSS selector |
 | `video` | First video inside `el` | A native video to enhance; otherwise Vido creates one |
-| `src`, `poster` | Existing video values | Media and preview URLs |
+| `src`, `poster` | Existing video values | Media and poster URLs |
+| `preview` | Time only | Optional thumbnail sprite `{ src: string, frames: number, columns: number }` |
 | `lang` | `'zh'` | `'zh'` or `'en'`; `labels` overrides individual strings |
 | `avatar` | Plain dot | An image URL or `false`; SVG, raster and image blob URLs work |
 | `accent` | Neutral charcoal | A CSS color for progress and focus |
@@ -87,9 +90,29 @@ Only the progress rail changes: slightly thicker, with small separators between 
 
 Subtitles appear in a native select only when caption/subtitle tracks exist. Cross-origin VTT needs appropriate CORS headers and the video's `crossorigin` attribute. Picture-in-picture and fullscreen buttons appear when their APIs are available; actual use also depends on browser permissions. On iPhone, fullscreen can use the native video player. Device buttons control volume where mobile browsers restrict it.
 
+## Timeline previews
+
+Hover over the timeline to check a time without interrupting playback. Click or tap to seek. Drag with a mouse or finger to preview, then release to seek once. Escape or a cancelled gesture discards the preview. Seeking and previews require a finite, positive duration.
+
+For thumbnails, supply a single sprite in `preview` at construction or as the third argument to `setSource(src, poster?, preview?)`. Both `setSource(url)` and `player.src = url` clear the previous poster and sprite.
+
+```ts
+player.setSource('/clip.mp4', undefined, {
+  src: '/clip-frames.webp', frames: 10, columns: 4
+});
+```
+
+Each frame represents an equal slice of the duration. For a 60-second clip, this example uses one frame every six seconds. Arrange equal-sized cells left to right, then top to bottom. The last two cells of the third row are empty.
+
+Vido requests the sprite once, on first use. If it’s missing or fails to load, the time still appears. Vido never extracts frames from your video or uploads it.
+
 ## Controls
 
-Tab moves between native buttons, ranges and selects. With focus on the player surface, Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen. Focused sliders keep their native arrow/Home/End behavior. Shortcuts elsewhere on the page are untouched.
+Controls adapt to the width of the embed, even in a narrow column on a wide page. Tab moves between native buttons, ranges and selects. Shortcuts elsewhere on the page are untouched.
+
+- **Timeline** — Shift+Left/Right previews in one-second steps. Enter seeks to the preview, Escape cancels. Unmodified arrows and Home/End keep their native slider behavior.
+- **Mute button** — Up/Down adjusts volume by five percentage points where the browser allows it.
+- **Player surface** — Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen.
 
 Speeds: 0.5×, 0.75×, 1×, 1.25×, 1.5×, 2×. Loading and media errors are visible; failed media can be retried. There is no HLS/DASH engine, playlist, account system, analytics or autoplay-with-sound workaround. Browser codec support and server byte-range support still matter.
 
