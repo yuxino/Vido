@@ -1,0 +1,4 @@
+node_modules/
+dist/
+tests/fixture.js
+tests/player-test.mp4

@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Existing Vido player on original media</title><link rel="stylesheet" href="../../dist/vido.css">
+<div id="player"><video controls playsinline preload="metadata"><source src="player-test.mp4" type="video/mp4"><track src="player-test.vtt" kind="subtitles" srclang="en" label="English"></video></div>
+<script type="module">
+import Vido from '../../dist/vido.js';
+const container=document.getElementById('player');const video=container.querySelector('video');
+window.fixture={container,video,source:video.querySelector('source'),track:video.querySelector('track'),player:new Vido({el:container,video,lang:'en',avatar:'../../avatars/gavin-happy.png',colors:['#aaa0e8','#efb4c5','#f0d6a3','#b9cbef']})};
+</script>
