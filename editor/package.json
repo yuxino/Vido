@@ -1,0 +1,25 @@
+{
+  "name": "vido-editor-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Vido editor prototype (separate from player)",
+  "license": "MIT",
+  "dependencies": {
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.9",
+    "typescript": "5.9.2"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:fixtures": "esbuild tests/fixture.ts --bundle --format=esm --platform=browser --outfile=tests/fixture.js",
+    "test:browser": "npm run test:fixtures && node tests/browser.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

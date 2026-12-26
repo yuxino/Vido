@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'none'; media-src blob:; img-src blob: data:; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><title>Vido Studio — local video editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="12" fill="currentColor"/><path d="m17 12 13 8-13 8Z" fill="#fff"/><path d="M8 29 12 25" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Vido <b>Studio</b></span></a><span class="prototype">Local prototype</span><div class="top-actions"><span class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-12V5l-8-3-8 3v5c0 8 8 12 8 12Z"/><path d="m9 12 2 2 4-4"/></svg>Stays on this device</span><button id="newFile" class="quiet" type="button">Open file</button></div></header>
+<main>
+<section id="drop" class="empty" aria-label="Import video">
+ <div class="empty-art" aria-hidden="true"><svg viewBox="0 0 240 150" fill="none"><rect x="14" y="10" width="212" height="130" rx="16" fill="#e3def7"/><rect x="22" y="18" width="196" height="102" rx="11" fill="#b7a9e3"/><path d="m32 108 49-51 46 35 30-56 52 72Z" fill="#7263ab" opacity=".55"/><circle cx="158" cy="36" r="12" fill="#fde5cc"/><path d="m112 48 30 16-30 16Z" fill="white"/><rect x="33" y="127" width="174" height="5" rx="2.5" fill="#ac9cd6"/><rect x="65" y="125" width="85" height="9" rx="4" fill="#55458c"/></svg></div>
+ <p class="kicker">THE LITTLE VIDEO WORKSHOP</p><h1>Keep the moment<br>you actually want.</h1><p class="intro">Open a local video, find the right moment, trim the ends, and save a real video file. No upload. No account.</p>
+ <button id="choose" class="primary large" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg> Choose a video</button>
+ <p class="small">or drop it here · MP4 and WebM first · browser codecs apply</p>
+</section>
+<input id="file" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" hidden>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<section id="workspace" class="workspace" hidden aria-label="Video editor">
+ <div class="worktitle"><div><p class="kicker">YOUR CLIP</p><h1 id="filename"></h1><p id="fileinfo"></p><p id="rangeNote" class="range-note" hidden></p></div><button id="reset" type="button" class="quiet">Reset selection</button></div>
+ <div class="editor-grid">
+  <section class="panel viewing"><div class="screen"><video id="video" playsinline preload="metadata" aria-label="Video preview"></video><div id="screenPlaceholder">Loading preview…</div></div>
+   <div class="transport"><button id="play" class="round" type="button" aria-label="Play selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke="none"/></svg></button><button id="back" class="icon" type="button" aria-label="Back one second"><svg viewBox="0 0 24 24"><path d="M5 7v10m14-11L9 12l10 6Z"/></svg></button><button id="forward" class="icon" type="button" aria-label="Forward one second"><svg viewBox="0 0 24 24"><path d="M19 7v10M5 6l10 6-10 6Z"/></svg></button><button id="mute" class="icon mute" type="button" aria-label="Mute preview"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg></button><span id="clock" class="clock">00:00.000</span><span id="total" class="muted"> / 00:00</span><label class="loop"><input id="loop" type="checkbox"> Loop selection</label></div>
+  </section>
+  <aside class="panel inspector"><div class="paneltitle"><h2>Selection</h2><span id="length" class="length">00:00.000</span></div><div class="edges"><label>In point <input id="start" inputmode="decimal" aria-label="In point" aria-describedby="status" placeholder="00:00.000"></label><button id="setIn" type="button" class="quiet">Use playhead <kbd>I</kbd></button><label>Out point <input id="end" inputmode="decimal" aria-label="Out point" aria-describedby="status" placeholder="00:00.000"></label><button id="setOut" type="button" class="quiet">Use playhead <kbd>O</kbd></button></div>
+   <hr><div class="paneltitle"><h2>Export</h2><span class="small">Local file</span></div><label class="format-label">File format<select id="format"><option value="mp4">MP4 · H.264 / AAC</option><option value="webm">WebM · VP9 / Opus</option></select></label><p class="small export-note">Time-based trim; compatible tracks may be copied, others re-encoded. One video and optional audio only; extra tracks and attachments are rejected. Descriptive metadata is omitted. Up to 1080p / 128 MB.</p><button id="export" class="primary" type="button">Export selected clip</button><button id="cancel" class="quiet" type="button" hidden>Cancel export</button><progress id="progress" value="0" max="100" hidden></progress><a id="download" class="download" hidden download>Download exported file</a><div id="localStatusSlot"></div></aside>
+ <section class="panel timeline"><div class="paneltitle"><h2>Timeline</h2><span class="small">Drag edges · snap to playhead · tap to seek</span></div>
+  <div id="ruler" class="ruler"></div><div id="strip" class="strip" aria-label="Video timeline">
+  <div id="frames" class="frames" aria-hidden="true"></div><div id="selection" class="selection"></div>
+  <button id="leftHandle" class="handle left" role="slider" type="button" aria-label="Trim start" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0"><span></span></button>
+  <button id="rightHandle" class="handle right" role="slider" type="button" aria-label="Trim end" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0"><span></span></button>
+  <div id="needle" class="needle" aria-hidden="true"></div></div>
+  <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playhead"><div class="timeline-footer"><span>Source video remains unchanged.</span><span id="audioLabel"></span></div>
+ </section>
+ </div>
+</section>
+</main><footer><span>Vido Studio · Experimental</span><a href="THIRD_PARTY_NOTICES.md">Open-source notices</a></footer><script type="module" src="app.js"></script>
+</body></html>
