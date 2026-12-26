@@ -121,6 +121,7 @@ export declare class Vido {
     private readonly originalVideoClass;
     private readonly originalRootAttributes;
     private readonly addedTracks;
+    private captionChoice?;
     private destroyed;
     private playRequest;
     private pendingPlay;
@@ -152,6 +153,7 @@ export declare class Vido {
     private setSpeedMenu;
     private layoutSpeedMenu;
     private label;
+    private captionTracks;
     private replaceTracks;
     private syncCaptions;
     private bindEvents;

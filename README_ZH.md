@@ -97,7 +97,7 @@ player.setTheme({ colors: false }); // 换回单色。
 
 ## 换片时如何处理字幕
 
-切换清晰度时，省略 `tracks` 或用 `player.src = url` 即可保留字幕。换片时，可以替换或清空 Vido 添加的轨道。页面自己提供的轨道始终保留。
+切换清晰度时，省略 `tracks` 或用 `player.src = url` 即可保留字幕。换片时，可以替换或清空 Vido 添加的轨道。页面自己提供的轨道始终保留。如果页面字幕正在显示，或观众选了「关闭」，新片的默认字幕仍可手选，不会自动开启。
 
 ```ts
 player.setSource('/b.mp4', {

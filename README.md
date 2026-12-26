@@ -97,7 +97,7 @@ Subtitles appear in a native select only when caption/subtitle tracks exist. Cro
 
 ## Subtitles when changing sources
 
-When switching quality, omit `tracks` or use `player.src = url` to keep the subtitles. For a different video, replace or clear the tracks Vido added. Tracks supplied by the page stay in place.
+When switching quality, omit `tracks` or use `player.src = url` to keep the subtitles. For a different video, replace or clear the tracks Vido added. Tracks supplied by the page stay in place. If page captions are showing or the viewer chose Off, a new default track stays available in the menu without turning itself on.
 
 ```ts
 player.setSource('/b.mp4', {

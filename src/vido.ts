@@ -100,6 +100,8 @@ export class Vido {
   private readonly originalVideoClass: string;
   private readonly originalRootAttributes: Array<[string, string | null]>;
   private readonly addedTracks: HTMLTrackElement[] = [];
+  // Only an explicit Off is null. An empty menu still allows a future default.
+  private captionChoice?: TextTrack | null;
   private destroyed = false;
   private playRequest = 0;
   private pendingPlay = false;
@@ -332,6 +334,7 @@ export class Vido {
     this.menuObserver?.disconnect();
     this.cleanup.splice(0).forEach(remove => remove());
     this.exitPresentation();
+    this.captionChoice = undefined;
     this.replaceTracks([]);
     if (wasPending || !this.supplied) this.video.pause();
     // Native controls remain useful after framework unmounts or enhancement removal.
@@ -473,18 +476,36 @@ export class Vido {
     this.speedMenu.style.maxHeight = `${Math.max(40, available - lift)}px`;
   }
   private label(button: HTMLButtonElement | HTMLSelectElement, label: string): void { button.title = label; button.setAttribute('aria-label', label); }
+  private captionTracks(): TextTrack[] {
+    return Array.from(this.video.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions');
+  }
   private replaceTracks(tracks: readonly VidoTrack[]): void {
     for (const element of this.addedTracks.splice(0)) {
       if (element.parentNode === this.video) element.remove();
     }
+    if (!tracks.length) return;
+    // The remaining tracks belong to the page. A new default must not displace its visible captions.
+    let allowDefault = this.captionChoice !== null && !this.captionTracks().some(t => t.mode === 'showing');
     for (const track of tracks) {
       const element = this.node('track');
-      element.kind = 'subtitles'; element.src = track.src; element.srclang = track.srclang; element.label = track.label; element.default = !!track.default;
-      this.video.append(element); this.addedTracks.push(element);
+      element.kind = 'subtitles'; element.src = track.src; element.srclang = track.srclang; element.label = track.label;
+      element.default = allowDefault && !!track.default;
+      if (element.default) allowDefault = false;
+      this.addedTracks.push(element); this.video.append(element);
     }
   }
   private syncCaptions(): void {
-    const tracks = Array.from(this.video.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions');
+    const tracks = this.captionTracks();
+    const visible = tracks.filter(t => t.mode === 'showing');
+    if (this.captionChoice && !visible.includes(this.captionChoice)) this.captionChoice = undefined;
+    // Native auto-selection can run after insertion. Never suppress a page-owned track here.
+    if (visible.length > 1 || (visible.length && this.captionChoice === null)) {
+      const owned = new Set(this.addedTracks.filter(el => el.parentNode === this.video).map(el => el.track));
+      const page = visible.find(t => !owned.has(t));
+      if (page) this.captionChoice = undefined;
+      const keep = page ?? (this.captionChoice === undefined ? visible[0] : this.captionChoice);
+      for (const t of visible) if (t !== keep && owned.has(t)) t.mode = 'disabled';
+    }
     if (!tracks.length && this.doc.activeElement === this.captions) this.playButton.focus({ preventScroll: true });
     this.captions.replaceChildren(this.option('-1', this.labels.off));
     tracks.forEach((track, index) => this.captions.add(this.option(String(index), track.label || track.language || String(index + 1))));
@@ -551,7 +572,13 @@ export class Vido {
     this.on(this.doc, 'focusin', event => {
       if (!this.speed.parentElement?.contains(event.target as Node)) this.setSpeedMenu(false);
     });
-    this.on(this.captions, 'change', () => Array.from(v.textTracks).filter(t => t.kind === 'subtitles' || t.kind === 'captions').forEach((track, i) => { track.mode = i === Number(this.captions.value) ? 'showing' : 'disabled'; }));
+    this.on(this.captions, 'change', () => {
+      const tracks = this.captionTracks(), selected = tracks[Number(this.captions.value)];
+      if (!selected && this.captions.value !== '-1') return this.syncCaptions();
+      this.captionChoice = selected ?? null;
+      for (const t of tracks) if (t !== selected && t.mode === 'showing') t.mode = 'disabled';
+      if (selected) selected.mode = 'showing';
+    });
     for (const name of ['addtrack', 'removetrack', 'change']) this.on(v.textTracks, name, () => this.syncCaptions());
     // Track loads do not bubble. Capture them without retaining detached tracks.
     this.on(v, 'load', event => { if ((event.target as Element).tagName === 'TRACK') this.syncCaptions(); }, true);

@@ -16,10 +16,10 @@ function fixture({ nested = true, initialError = null, labels, preview, tracks: 
   video.pause = () => { state.pauseCalls++; state.paused = true; video.dispatchEvent(new Event('pause')); };
   video.load = () => { state.loadCalls++; state.currentTime = 0; state.duration = NaN; state.error = null; video.dispatchEvent(new Event('emptied')); };
   const tracks = new dom.window.EventTarget();
-  // jsdom has no live TextTrackList. Keep one mode per node, in DOM order.
+  // Model a browser that enables new default tracks even when another cue is visible.
   tracks[Symbol.iterator] = function* () {
     for (const node of video.querySelectorAll('track')) {
-      yield node.track ??= { kind: node.kind, label: node.label, language: node.srclang, mode: 'disabled' };
+      yield node.track ??= { kind: node.kind, label: node.label, language: node.srclang, mode: node.default ? 'showing' : 'disabled' };
     }
   };
   Object.defineProperty(video, 'textTracks', { value: tracks });
@@ -291,6 +291,105 @@ function selectCaption(f, value) {
   select.dispatchEvent(new f.Event('change'));
   f.tracks.dispatchEvent(new f.Event('change'));
 }
+const visibleCaptions = f => [...f.tracks].filter(t => ['subtitles', 'captions'].includes(t.kind) && t.mode === 'showing');
+const defaultTrack = label => ({ ...subtitle(label), default: true });
+test('a selected page caption survives replacement without a second showing default', () => {
+  const f = fixture({ tracks: [defaultTrack('A')] });
+  const select = f.control('captions');
+  f.video.insertAdjacentHTML('beforeend', '<track kind="captions" label="Page captions">');
+  f.tracks.dispatchEvent(new f.Event('addtrack'));
+  const [a, host] = f.tracks;
+  assert.deepEqual(visibleCaptions(f), [a]);
+  selectCaption(f, 1);
+  assert.deepEqual(visibleCaptions(f), [host]);
+  select.focus();
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  const b = f.video.querySelector('track[kind="subtitles"]');
+  assert.deepEqual(visibleCaptions(f), [host]);
+  assert.equal(b.default, false);
+  assert.equal(select.selectedOptions[0].text, 'Page captions');
+  assert.equal(f.dom.window.document.activeElement, select);
+  // Simulate delayed automatic selection, even without a default attribute.
+  b.track.mode = 'showing'; b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  selectCaption(f, 1);
+  assert.deepEqual(visibleCaptions(f), [b.track]);
+  assert.equal(select.selectedOptions[0].text, 'B');
+  f.player.destroy();
+});
+test('an externally enabled caption wins regardless of order, without changing other page tracks', () => {
+  const f = fixture({ tracks: [defaultTrack('Same')] });
+  f.video.insertAdjacentHTML('beforeend', '<track kind="captions" label="Same"><track kind="subtitles" label="Script"><track kind="metadata"><track kind="descriptions">');
+  const [a, page, script, metadata, description] = f.tracks;
+  script.mode = metadata.mode = 'hidden'; description.mode = 'showing';
+  f.tracks.dispatchEvent(new f.Event('addtrack'));
+  assert.deepEqual(visibleCaptions(f), [a]);
+  page.mode = 'showing'; f.tracks.dispatchEvent(new f.Event('change'));
+  assert.equal(a.mode, 'disabled'); assert.equal(page.mode, 'showing');
+  assert.equal(f.control('captions').value, '1');
+  selectCaption(f, 0);
+  assert.equal(a.mode, 'showing'); assert.equal(page.mode, 'disabled');
+  assert.equal(script.mode, 'hidden'); assert.equal(metadata.mode, 'hidden'); assert.equal(description.mode, 'showing');
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['B']);
+  assert.equal(f.control('captions').selectedOptions[0].text, 'B');
+  f.player.destroy();
+});
+test('only explicit Off suppresses the next default until the viewer selects captions again', () => {
+  const f = fixture({ tracks: [subtitle('No default')] });
+  assert.equal(f.control('captions').value, '-1');
+  f.player.setSource('a.mp4', { tracks: [defaultTrack('A')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['A']);
+  selectCaption(f, -1); f.player.src = 'a-hd.mp4';
+  const next = defaultTrack('B');
+  f.player.setSource('b.mp4', { tracks: [next] });
+  assert.deepEqual(visibleCaptions(f), []); assert.equal(next.default, true);
+  const b = f.video.querySelector('track');
+  b.track.mode = 'showing'; b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), []); assert.equal(f.control('captions').value, '-1');
+  selectCaption(f, 0);
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['B']);
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['C']);
+  f.player.destroy();
+});
+test('late auto-selection cannot displace a manual track, even after an index change', () => {
+  const f = fixture({ tracks: [defaultTrack('A'), subtitle('B')] });
+  const [a, b] = f.tracks;
+  selectCaption(f, 1);
+  f.video.insertAdjacentHTML('afterbegin', '<track kind="captions" label="Page">');
+  a.mode = 'showing'; f.tracks.dispatchEvent(new f.Event('change'));
+  assert.deepEqual(visibleCaptions(f), [b]); assert.equal(f.control('captions').value, '2');
+  f.video.querySelector('track[label="B"]').remove();
+  // The menu can still refer to the removed track before removetrack is delivered.
+  f.control('captions').dispatchEvent(new f.Event('change'));
+  f.tracks.dispatchEvent(new f.Event('removetrack'));
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['C']);
+  f.player.destroy();
+});
+test('rapid replacement and late events never mutate a removed or surviving page track', () => {
+  const f = fixture();
+  const host = { kind: 'captions', mode: 'showing', label: 'Page' };
+  const nodes = f.tracks[Symbol.iterator];
+  let attached = true;
+  f.tracks[Symbol.iterator] = function* () { yield* nodes(); if (attached) yield host; };
+  f.player.setSource('b.mp4', { tracks: [defaultTrack('B')] });
+  const b = f.video.querySelector('track');
+  assert.deepEqual(visibleCaptions(f), [host]);
+  f.player.setSource('c.mp4', { tracks: [defaultTrack('C')] });
+  const c = f.video.querySelector('track');
+  b.dispatchEvent(new f.Event('load'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  attached = false; f.tracks.dispatchEvent(new f.Event('removetrack'));
+  f.player.setSource('d.mp4', { tracks: [defaultTrack('D')] });
+  c.dispatchEvent(new f.Event('load')); f.tracks.dispatchEvent(new f.Event('change'));
+  assert.deepEqual(visibleCaptions(f).map(t => t.label), ['D']);
+  attached = true; f.tracks.dispatchEvent(new f.Event('addtrack'));
+  assert.deepEqual(visibleCaptions(f), [host]);
+  f.player.destroy(); f.tracks.dispatchEvent(new f.Event('change'));
+  assert.equal(host.mode, 'showing'); assert.equal(f.video.querySelector('track'), null);
+});
 test('quality changes keep the same subtitle nodes, selection and Off setting', () => {
   const f = fixture({ tracks: [subtitle('A'), { ...subtitle('B'), default: true }] });
   const original = [...f.video.querySelectorAll('track')], select = f.control('captions');
