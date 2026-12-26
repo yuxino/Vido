@@ -2,17 +2,47 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vido 2 · Web video player demo</title><link rel="icon" href="data:,">
+  <title>Vido · The evening train</title><link rel="icon" href="data:,">
   <link rel="stylesheet" href="../dist/vido.css">
+  <script defer src="../dist/vido.min.js"></script>
+  <script defer src="demo.js"></script>
   <style>
-    body{margin:0;padding:40px 20px;background:#fafafa;color:#242424;font:15px/1.6 system-ui,sans-serif}main{max-width:800px;margin:auto}h1{font-size:40px;letter-spacing:-2px;margin:0}header{margin-bottom:24px}a{color:inherit}p{max-width:65ch}.note{font-size:13px;color:#666}fieldset{border:0;padding:0;display:flex;gap:18px;flex-wrap:wrap;margin:20px 0}label{display:flex;gap:8px;align-items:center}button,input{font:inherit}button{background:#fff;color:#242424;border:1px solid #ddd;border-radius:8px;padding:7px 12px;cursor:pointer}@media(max-width:420px){body{padding:20px 10px}}
+    body { margin:0; padding:36px 20px; background:#fafafa; color:#242424; font:15px/1.55 system-ui,sans-serif }
+    main { max-width:800px; margin:auto }
+    header { margin-bottom:20px }
+    h1 { font-size:36px; letter-spacing:-1.5px; margin:0 }
+    a { color:inherit }
+    p { max-width:68ch; margin:10px 0 }
+    .note { font-size:13px; color:#606060 }
+    #player > video { display:block; width:100% }
+    fieldset { border:0; padding:0; min-width:0; margin:20px 0 8px }
+    fieldset:not([hidden]) { display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+    label { display:flex; gap:8px; align-items:center; min-width:0 }
+    button,input { font:inherit }
+    input[type=file] { width:14em; max-width:100%; min-width:0 }
+    button { background:#fff; color:#242424; border:1px solid #ddd; border-radius:8px; padding:7px 12px; cursor:pointer }
+    @media(max-width:420px) { body { padding:20px 10px } label:first-child { flex-wrap:wrap } }
   </style>
 </head>
 <body><main>
-  <header><h1>vido 2</h1><p>A web video player with a customizable progress avatar.</p></header>
-  <div id="player"><video controls playsinline muted preload="metadata"><source src="https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4" type="video/mp4"></video></div>
-  <fieldset><label>Progress avatar <input id="avatar" type="file" accept="image/*"></label><label><input id="motion" type="checkbox" checked> Animate avatar</label><button id="reset" type="button">Plain dot</button></fieldset>
-  <p class="note">Your image stays in this browser tab. Nothing is uploaded. Space/K plays or pauses; Left/Right skips five seconds when the player has focus.</p>
-  <p class="note">Original Vido demo: <a href="https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4">初音未来 千本樱（电音版）</a> · <a href="https://www.bilibili.com/video/BV19t41187z2/">Original video page</a></p>
-  <p><a href="https://vido.yuxino.cn">Vido website</a> · <a href="../tests/regression.html">Browser regression checks</a></p>
-</main><script type="module" src="demo.js"></script></body></html>
+  <header>
+    <h1>Vido</h1>
+    <p>The evening train · <span lang="zh">晚班列车</span> · Original silent animation</p>
+  </header>
+  <div id="player">
+    <video controls playsinline muted preload="metadata" poster="../docs/media/vido-motion.jpg">
+      <source src="../docs/media/vido-motion.mp4" type="video/mp4">
+    </video>
+  </div>
+  <section id="tools" hidden>
+    <p id="preview">Hover over the timeline or drag to preview a frame. Release to seek.</p>
+    <fieldset aria-label="Progress avatar settings">
+      <label>Progress avatar <input id="avatar" type="file" accept="image/*"></label>
+      <label><input id="motion" type="checkbox" checked> Animate avatar</label>
+      <button id="reset" type="button">Plain dot</button>
+    </fieldset>
+    <p class="note">Your image stays in this tab. Vido never uploads it.</p>
+    <p>Focus the timeline and press Shift + ← or → to preview one second at a time. Press Enter to seek or Esc to cancel.</p>
+  </section>
+  <p><a href="https://vido.yuxino.cn">Vido website</a> · <a href="../README.md">README</a> · <a href="../README_ZH.md" lang="zh">简体中文</a></p>
+</main></body></html>

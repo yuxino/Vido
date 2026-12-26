@@ -9,25 +9,27 @@
 
 Vido 2 是用 TypeScript 编写的网页视频播放器，**不依赖框架，也没有运行时依赖**。播放、音量、进度、倍速和字幕控件放在画面下方，使用浏览器原生视频接口。进度条默认显示圆点，也可以换成自己的头像。
 
-## 试试看
+## 试用 Vido 2.1.0
+
+从 [GitHub Releases](https://github.com/yuxino/Vido/releases) 下载 `vido-2.1.0.zip` 或 `vido-2.1.0.tgz`。两份发布包都带有构建好的播放器和离线演示，均不含开发工具和编辑器。GitHub 自动生成的 **Source code** 压缩包是整个仓库的源码快照。
+
+解压任一发布包，双击 `demo/index.html` 即可播放并预览时间。要查看缩略图、内置头像和浏览器回归页，请在包含 `demo/` 和 `dist/` 的目录启动本地 HTTP 服务。
 
 ```bash
-npm install
-npm test
-npm start
+python3 -m http.server 4321 --bind 127.0.0.1
 ```
 
-打开[本地演示](http://127.0.0.1:4321/demo/index.html)，初始为暂停、静音。构建会生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型。浏览器脚本的 gzip 体积限制为 15 KiB，每次构建都会输出当前大小。
+打开[本地演示](http://127.0.0.1:4321/demo/index.html)或[浏览器回归页面](http://127.0.0.1:4321/tests/regression.html)。
 
 ## 接到网站里
 
-先放一个能独立播放的原生视频。JavaScript 还没加载时，它也能用：
+把下面的代码保存为与 `dist/` 同级的 HTML 文件，通过本地 HTTP 服务打开。JavaScript 还没加载时，也能使用原生播放器。
 
 ```html
 <link rel="stylesheet" href="dist/vido.css">
 <div id="player">
-  <video controls playsinline preload="metadata" poster="/poster.webp">
-    <source src="/movie.mp4" type="video/mp4">
+  <video controls playsinline preload="metadata" poster="docs/media/vido-motion.jpg">
+    <source src="docs/media/vido-motion.mp4" type="video/mp4">
   </video>
 </div>
 <script type="module">
@@ -35,12 +37,15 @@ npm start
   const player = new Vido({
     el: '#player',
     lang: 'zh',
-    avatar: '/my-avatar.svg'
+    avatar: 'avatars/gavin-happy.png',
+    preview: { src: 'docs/media/vido-frames.jpg', frames: 15, columns: 4 }
   });
 </script>
 ```
 
-也可以传入空容器和 `src`，或者用 `video` 指定已有的视频元素。原来的 `<source>`、`<track>` 会保留。普通网页加载 `dist/vido.min.js` 后，可以用 `new vido(...)` 或 `new Vido(...)`。使用包管理器时，从 `vido` 导入播放器，从 `vido/style.css` 导入样式。
+也可以传入空容器和 `src`，或者用 `video` 指定已有的视频元素。原来的 `<source>`、`<track>` 会保留。普通网页加载 `dist/vido.min.js` 后，可以用 `new vido(...)` 或 `new Vido(...)`。
+
+**使用打包工具时**，请让包管理器读取从 GitHub Releases 下载的本地压缩包。npm 仓库里的同名包 `vido` 属于另一个项目。例如，把下载的文件放在应用的 `package.json` 旁边，在 `dependencies` 中加入 `"vido": "file:./vido-2.1.0.tgz"`。安装后即可导入播放器和样式。
 
 ```ts
 import Vido from 'vido';
@@ -120,19 +125,23 @@ Vido 在第一次预览时才请求这张图，只请求一次。没有配置或
 
 ## 验证与旧版迁移
 
-`npm test` 检查模块和服务端导入、原生状态同步、视频节点保留、销毁、过期播放请求、错误恢复及头像地址安全。`npm run build` 检查类型和体积。[浏览器回归页面](http://127.0.0.1:4321/tests/regression.html) 用来检查真实浏览器中的 DOM 行为。视频解码、声音、全屏和手机体验还要用演示页验证，DOM 测试通过不等于所有设备都能播放。
+**仅限源码开发。** 准备好开发依赖后，在仓库根目录运行 `npm test` 构建并测试播放器。`npm run build` 生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型声明，同时检查类型，并将浏览器脚本的 gzip 体积限制在 15 KiB 以内。
+
+构建后运行 `python3 scripts/package-player.py <新目录>`，即可在本地生成 ZIP、TGZ 和 `SHA256SUMS`。
+
+回归页面检查 DOM 行为。视频解码和全屏请在目标设备上用演示页验证。测试声音需要另备有声视频。
 
 [1.x → 2.0 迁移说明](docs/migration-v2.md)。Vue 模型方法和旧版 `.v-*` 样式内部接口已移除。
 
 ## 演示素材与许可
 
-演示沿用 Vido 原来的[初音未来 千本樱（电音版）](https://img.yuxino.cn/static/vido/BV19t41187z2_p1.mp4)，对应 [BV19t41187z2](https://www.bilibili.com/video/BV19t41187z2/)。页面直接加载外部视频地址，仓库不打包或修改视频。
+演示使用已获授权的原创无声动画《晚班列车》（*The evening train*）。视频 `vido-motion.mp4`、封面 `vido-motion.jpg` 和预览雪碧图 `vido-frames.jpg`（15 帧，4 列）均从本地 `docs/media/` 目录加载。
 
-Vido 代码使用 [MIT 许可](LICENSE)。2.0 不再包含 Vue；Vue 1.0.26 运行时及其 MIT 版权说明保留在历史 1.x 版本中，不进入 2.0 分发包。角色素材见[品牌图片说明](docs/brand-artwork.md)。
+Vido 代码使用 [MIT 许可](LICENSE)。只有旧版 GitHub Pages 演示仍加载 Vue 1.0.26。角色素材见[品牌图片说明](docs/brand-artwork.md)。
 
 ## 进度条头像
 
-演示使用 `avatars/gavin-happy.png`，是 Gavin 的白发、淡紫眼睛、月亮蝴蝶结角色头像。图片为 192 × 192 透明 PNG，独立于 JavaScript，由 SVG 进度标记显示。将它的地址传给 `avatar`，或换成自己的图片；进度条配色通过 `colors` 单独设置。
+通过 HTTP 打开演示时使用 `avatars/gavin-happy.png`，是 Gavin 的白发、淡紫眼睛、月亮蝴蝶结角色头像。图片为 192 × 192 透明 PNG，独立于 JavaScript，由 SVG 进度标记显示。将它的地址传给 `avatar`，或换成自己的图片；进度条配色通过 `colors` 单独设置。
 
 ## 旧版 GitHub Pages 演示
 
