@@ -1,4 +1,4 @@
-/*! Vido 2.1.0 | MIT License */
+/*! Vido 2.2.0 | MIT License */
 
 // src/vido.ts
 var strings = {

@@ -9,9 +9,9 @@
 
 Vido 2 是用 TypeScript 编写的网页视频播放器，**不依赖框架，也没有运行时依赖**。播放、音量、进度、倍速和字幕控件放在画面下方，使用浏览器原生视频接口。进度条默认显示圆点，也可以换成自己的头像。
 
-## 试用 Vido 2.1.0
+## 试用 Vido 2.2.0
 
-从 [GitHub Releases](https://github.com/yuxino/Vido/releases) 下载 `vido-2.1.0.zip` 或 `vido-2.1.0.tgz`。两份发布包都带有构建好的播放器和离线演示，均不含开发工具和编辑器。GitHub 自动生成的 **Source code** 压缩包是整个仓库的源码快照。
+从 [GitHub Releases](https://github.com/yuxino/Vido/releases) 下载 `vido-2.2.0.zip` 或 `vido-2.2.0.tgz`。两份发布包都带有构建好的播放器和离线演示，均不含开发工具和编辑器。GitHub 自动生成的 **Source code** 压缩包是整个仓库的源码快照。
 
 解压任一发布包，双击 `demo/index.html` 即可播放并预览时间。要查看缩略图、内置头像和浏览器回归页，请在包含 `demo/` 和 `dist/` 的目录启动本地 HTTP 服务。
 
@@ -45,7 +45,7 @@ python3 -m http.server 4321 --bind 127.0.0.1
 
 也可以传入空容器和 `src`，或者用 `video` 指定已有的视频元素。原来的 `<source>`、`<track>` 会保留。普通网页加载 `dist/vido.min.js` 后，可以用 `new vido(...)` 或 `new Vido(...)`。
 
-**使用打包工具时**，请让包管理器读取从 GitHub Releases 下载的本地压缩包。npm 仓库里的同名包 `vido` 属于另一个项目。例如，把下载的文件放在应用的 `package.json` 旁边，在 `dependencies` 中加入 `"vido": "file:./vido-2.1.0.tgz"`。安装后即可导入播放器和样式。
+**使用打包工具时**，请让包管理器读取从 GitHub Releases 下载的本地压缩包。npm 仓库里的同名包 `vido` 属于另一个项目。例如，把下载的文件放在应用的 `package.json` 旁边，在 `dependencies` 中加入 `"vido": "file:./vido-2.2.0.tgz"`。安装后即可导入播放器和样式。
 
 ```ts
 import Vido from 'vido';
@@ -106,7 +106,7 @@ player.setSource('/b.mp4', {
 player.setSource('/c.mp4', { tracks: [] });
 ```
 
-同一个对象也可以传 `poster` 和 `preview`。对象写法需要用这份源码构建的播放器。已发布的 2.1.0 下载包支持 `setSource(src, poster?, preview?)`。
+2.2.0 起，可以在同一个对象中传入 `poster` 和 `preview`。即使保留字幕，省略封面或预览图也会清除相应的旧图。原有的 `setSource(src, poster?, preview?)` 写法仍然可用。
 
 ## 进度条预览
 

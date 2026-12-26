@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+
+- Pass `{ tracks, poster, preview }` to `setSource` to replace subtitles and artwork together. Omit `tracks` to keep the current subtitles or pass `[]` to clear only the tracks Vido added. Existing positional calls still work.
+- Keep the viewer’s Off choice and prevent new default subtitles from appearing alongside active page captions.
+
 ## 2.1.0
 
 - Preview times and optional sprite frames without interrupting playback. Drag to seek on release or use Shift + Left/Right, Enter and Escape on the timeline.
