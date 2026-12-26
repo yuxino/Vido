@@ -97,23 +97,22 @@ Subtitles appear in a native select only when caption/subtitle tracks exist. Cro
 
 ## Subtitles when changing sources
 
-When switching video quality, use `player.src = url` or omit the fourth argument to `setSource`. This keeps the existing subtitle nodes. For a different video, pass a new list to replace the tracks Vido added, or `[]` to remove them. Tracks supplied by the page stay in place.
-
-The fourth argument requires a build from this checkout. The 2.1.0 downloads accept only the first three arguments.
+When switching quality, omit `tracks` or use `player.src = url` to keep the subtitles. For a different video, replace or clear the tracks Vido added. Tracks supplied by the page stay in place.
 
 ```ts
-player.setSource('/b.mp4', undefined, undefined, [
-  { src: '/b.en.vtt', srclang: 'en', label: 'English', default: true }
-]);
-player.setSource('/b-hd.mp4'); // Keep B's subtitles.
-player.setSource('/c.mp4', undefined, undefined, []); // Remove Vido's tracks.
+player.setSource('/b.mp4', {
+  tracks: [{ src: '/b.en.vtt', srclang: 'en', label: 'English' }]
+});
+player.setSource('/c.mp4', { tracks: [] });
 ```
+
+The same object accepts `poster` and `preview`. This form requires a build from this checkout. The 2.1.0 downloads support `setSource(src, poster?, preview?)`.
 
 ## Timeline previews
 
 Hover over the timeline to check a time without interrupting playback. Click or tap to seek. Drag with a mouse or finger to preview, then release to seek once. Escape or a cancelled gesture discards the preview. Seeking and previews require a finite, positive duration.
 
-For thumbnails, supply a single sprite in `preview` at construction or as the third argument to `setSource(src, poster?, preview?, tracks?)`. Both `setSource(url)` and `player.src = url` clear the previous poster and sprite.
+For thumbnails, supply a single sprite in `preview` at construction or when changing sources. Both `setSource(url)` and `player.src = url` clear the previous poster and sprite.
 
 ```ts
 player.setSource('/clip.mp4', undefined, {

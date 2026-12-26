@@ -27,6 +27,7 @@ export interface VidoOptions extends VidoTheme {
   w?: string | number;
   h?: string | number;
 }
+type SourceOptions = Pick<VidoOptions, 'poster' | 'preview' | 'tracks'>;
 const strings = {
   en: { player: 'Vido video player', play: 'Play', pause: 'Pause', seek: 'Playback position', seekHint: 'Shift + Left or Right to preview by one second, Enter to seek, Escape to cancel.', preview: 'Preview', mute: 'Mute', unmute: 'Unmute', volume: 'Volume', fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', speed: 'Playback speed', captions: 'Captions', off: 'Off', pip: 'Picture in picture', exitPip: 'Exit picture in picture', error: 'This video could not load. Check the address or connection.', playDenied: 'Playback could not start. Press play to try again.', unavailable: 'This action is unavailable in your browser.', loading: 'Loading video…', retry: 'Retry', live: 'Live' },
   zh: { player: 'Vido 视频播放器', play: '播放', pause: '暂停', seek: '播放进度', seekHint: '按 Shift 加左右键逐秒预览，回车跳转，Esc 取消。', preview: '预览', mute: '静音', unmute: '取消静音', volume: '音量', fullscreen: '全屏', exitFullscreen: '退出全屏', speed: '播放速度', captions: '字幕', off: '关闭', pip: '画中画', exitPip: '退出画中画', error: '视频没能加载，请检查地址或网络。', playDenied: '还没能开始播放，请再按一次播放。', unavailable: '此浏览器暂时无法完成这个操作。', loading: '视频加载中…', retry: '重试', live: '直播' }
@@ -256,9 +257,15 @@ export class Vido {
     this.sync();
   }
 
-  /** Replace media and reset poster and preview. Omit tracks to keep Vido's subtitles, or pass [] to clear them. */
-  setSource(src: string, poster?: string, preview?: VidoPreview, tracks?: readonly VidoTrack[]): void {
+  // Include the optional poster for existing overrides. Parameters and call use the last overload.
+  /** Supply poster, preview and tracks together. Omit tracks to keep Vido's subtitles or pass { tracks: [] } to clear them. */
+  setSource(src: string, posterOrOptions?: string | SourceOptions): void;
+  /** Replace media, clearing the old poster and thumbnail sprite. */
+  setSource(src: string, poster?: string, preview?: VidoPreview): void;
+  setSource(src: string, source?: string | SourceOptions, sprite?: VidoPreview): void {
     if (this.destroyed) return;
+    const { poster, preview, tracks }: SourceOptions = source && typeof source === 'object'
+      ? source : { poster: source, preview: sprite };
     this.generation++; this.playRequest++; this.pendingPlay = false;
     this.timeline.reset(preview);
     this.setSpeedMenu(false, this.speedMenu.contains(this.doc.activeElement));

@@ -218,9 +218,9 @@ var Vido = class {
     this.message(this.statusKey);
     this.sync();
   }
-  /** Replace media and reset poster and preview. Omit tracks to keep Vido's subtitles, or pass [] to clear them. */
-  setSource(src, poster, preview, tracks) {
+  setSource(src, source, sprite) {
     if (this.destroyed) return;
+    const { poster, preview, tracks } = source && typeof source === "object" ? source : { poster: source, preview: sprite };
     this.generation++;
     this.playRequest++;
     this.pendingPlay = false;

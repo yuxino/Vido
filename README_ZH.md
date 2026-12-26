@@ -97,23 +97,22 @@ player.setTheme({ colors: false }); // 换回单色。
 
 ## 换片时如何处理字幕
 
-同一段视频切换清晰度时，用 `player.src = url` 或省略 `setSource` 的第四个参数，原来的字幕节点会保留。换片时，传入新的字幕列表即可替换 Vido 添加的轨道，传 `[]` 可以清空这些轨道。页面自己提供的轨道始终保留。
-
-第四个参数需要用这份源码构建的播放器。已发布的 2.1.0 下载包只支持前三个参数。
+切换清晰度时，省略 `tracks` 或用 `player.src = url` 即可保留字幕。换片时，可以替换或清空 Vido 添加的轨道。页面自己提供的轨道始终保留。
 
 ```ts
-player.setSource('/b.mp4', undefined, undefined, [
-  { src: '/b.en.vtt', srclang: 'en', label: 'English', default: true }
-]);
-player.setSource('/b-hd.mp4'); // 保留 B 的字幕。
-player.setSource('/c.mp4', undefined, undefined, []); // 清空 Vido 添加的轨道。
+player.setSource('/b.mp4', {
+  tracks: [{ src: '/b.en.vtt', srclang: 'en', label: 'English' }]
+});
+player.setSource('/c.mp4', { tracks: [] });
 ```
+
+同一个对象也可以传 `poster` 和 `preview`。对象写法需要用这份源码构建的播放器。已发布的 2.1.0 下载包支持 `setSource(src, poster?, preview?)`。
 
 ## 进度条预览
 
 鼠标悬停在进度条上就能看时间，不打断播放。点一下直接跳转。用鼠标或手指拖动时可以先预览，松开才跳转一次。按 Esc 或手势被取消时，播放位置不受影响。只有视频时长有限且大于零时，才能预览和跳转。
 
-要显示缩略图，准备一张雪碧图，创建播放器时传入 `preview`，或换片时用 `setSource(src, poster?, preview?, tracks?)` 的第三个参数。`setSource(url)` 和 `player.src = url` 都会清除上一段视频的封面和预览图。
+要显示缩略图，准备一张雪碧图，在创建播放器或换片时传入 `preview`。`setSource(url)` 和 `player.src = url` 都会清除上一段视频的封面和预览图。
 
 ```ts
 player.setSource('/clip.mp4', undefined, {
