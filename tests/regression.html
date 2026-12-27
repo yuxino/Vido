@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vido 2 browser regression</title><link rel="stylesheet" href="../dist/vido.css"><style>body{font:15px/1.6 system-ui;margin:32px;max-width:800px}#fixture{max-width:640px}li{margin:6px 0}</style><h1>Vido 2 browser regression</h1><p id="summary">Running…</p><ol id="results"></ol><div id="fixture"></div><script type="module">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vido 2 browser regression</title><link rel="stylesheet" href="../dist/vido.css"><style>body{font:15px/1.6 system-ui;margin:32px clamp(0px, 50% - 160px, 32px);max-width:800px}#fixture{max-width:640px}li{margin:6px 0}</style><h1>Vido 2 browser regression</h1><p id="summary">Running…</p><ol id="results"></ol><div id="fixture"></div><script type="module">
 import Vido from '../dist/vido.js';
 let passed=0, failed=0;
 const check=(name,fn)=>{const li=document.createElement('li');try{fn();passed++;li.textContent='PASS · '+name}catch(e){failed++;li.textContent='FAIL · '+name+': '+e.message}document.querySelector('#results').append(li)};
-const assert=(ok)=>{if(!ok)throw new Error('assertion failed')};
+const assert=(ok,message='assertion failed')=>{if(!ok)throw new Error(message)};
 const el=document.querySelector('#fixture');el.innerHTML='<p>Preserve me</p><video controls preload="none"><source src="" type="video/mp4"></video>';
 const video=el.querySelector('video'), source=video.querySelector('source');
 const player=new Vido({el,video,lang:'en'});
@@ -36,14 +36,19 @@ check('A narrow flex embed keeps long times, captions and the speed menu in boun
   try {
     // Exercise the worst-case row even where the platform hides PiP or fullscreen.
     for (const key of ['pip', 'fullscreen']) root.querySelector('[data-vido-control="' + key + '"]').hidden = false;
-    const bar = root.querySelector('.vido-toolbar'), box = root.getBoundingClientRect();
-    assert(box.width === 320 && bar.scrollWidth <= bar.clientWidth);
-    assert(root.querySelector('.vido-captions').offsetWidth > 0);
+    const bar = root.querySelector('.vido-toolbar');
+    assert(root.getBoundingClientRect().width === 320, 'embed width changed');
+    assert(bar.scrollWidth <= bar.clientWidth, 'toolbar overflow');
+    assert(root.querySelector('.vido-captions').offsetWidth > 0, 'missing captions control');
     root.querySelector('.vido-speed-trigger').click();
+    // Focusing the selected speed can scroll the page. Measure both rectangles after focus.
+    const box = root.getBoundingClientRect();
     const menu = root.querySelector('.vido-speed-menu').getBoundingClientRect();
-    assert(menu.width > 0 && menu.left >= box.left && menu.right <= box.right && menu.top >= box.top);
+    assert(menu.width > 0 && menu.height > 0, 'empty speed menu');
+    assert(menu.left >= box.left && menu.right <= box.right, 'horizontal speed menu overflow');
+    assert(menu.top >= box.top && menu.bottom <= box.bottom, 'vertical speed menu overflow');
     root.style.height = '180px';
-    assert(media.offsetHeight <= root.querySelector('.vido-surface').clientHeight);
+    assert(media.offsetHeight <= root.querySelector('.vido-surface').clientHeight, 'video exceeds surface');
   } finally {
     embedded.destroy(); host.remove();
   }
