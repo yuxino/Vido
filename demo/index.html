@@ -9,8 +9,9 @@
   <style>
     body { margin:0; padding:36px 20px; background:#fafafa; color:#242424; font:15px/1.55 system-ui,sans-serif }
     main { max-width:800px; margin:auto }
-    header { margin-bottom:20px }
-    h1 { font-size:36px; letter-spacing:-1.5px; margin:0 }
+    header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; margin-bottom:16px }
+    header p { margin:0; color:#606060 }
+    h1 { font-size:30px; letter-spacing:-1px; margin:0 }
     a { color:inherit }
     p { max-width:68ch; margin:10px 0 }
     .note { font-size:13px; color:#606060 }
@@ -20,29 +21,46 @@
     label { display:flex; gap:8px; align-items:center; min-width:0 }
     button,input { font:inherit }
     input[type=file] { width:14em; max-width:100%; min-width:0 }
+    summary { cursor:pointer; font-weight:600 }
+    details { border-top:1px solid #ddd; padding:12px 0 }
+    #tools { margin:20px 0 12px }
+    #preview { margin-bottom:18px }
+    footer { color:#555; display:flex; flex-wrap:wrap; gap:18px; font-size:14px }
     button { background:#fff; color:#242424; border:1px solid #ddd; border-radius:8px; padding:7px 12px; cursor:pointer }
-    @media(max-width:420px) { body { padding:20px 10px } label:first-child { flex-wrap:wrap } }
+    @media(max-width:420px) { body { padding:18px 16px } #player { margin-inline: clamp(-16px, 50% - 160px, 0px); width:auto; max-width:none } label:first-child { flex-wrap:wrap } }
   </style>
 </head>
 <body><main>
   <header>
     <h1>Vido</h1>
-    <p>The evening train · <span lang="zh">晚班列车</span> · Original silent animation</p>
+    <p>The evening train · <span lang="zh">晚班列车</span></p>
   </header>
   <div id="player">
-    <video controls playsinline muted preload="metadata" poster="../docs/media/vido-motion.jpg">
+    <video aria-label="The evening train" controls playsinline muted preload="metadata" poster="../docs/media/vido-motion.jpg">
       <source src="../docs/media/vido-motion.mp4" type="video/mp4">
     </video>
   </div>
   <section id="tools" hidden>
-    <p id="preview">Hover over the timeline or drag to preview a frame. Release to seek.</p>
-    <fieldset aria-label="Progress marker settings">
-      <label>Progress marker <input id="avatar" type="file" accept="image/*"></label>
-      <label><input id="motion" type="checkbox" checked> Animate marker</label>
-      <button id="reset" type="button">Plain dot</button>
-    </fieldset>
-    <p class="note">Your image stays in this tab. Vido never uploads it.</p>
-    <p>Focus the timeline and press Shift + ← or → to preview one second at a time. Press Enter to seek or Esc to cancel.</p>
+    <p>Choose English or <span lang="zh">中文</span> captions for this silent film.</p>
+    <p id="preview" class="note">Drag to preview a frame. Release to seek.</p>
+    <details>
+      <summary>Keyboard controls</summary>
+      <p>After pressing Play, use K to pause or resume and ← or → to seek five seconds.</p>
+      <p>On the timeline, press Shift + ← or → to preview one second at a time. Enter seeks and Esc cancels.</p>
+    </details>
+    <details>
+      <summary>Customize the progress marker</summary>
+      <fieldset aria-label="Progress marker settings">
+        <label>Progress marker <input id="avatar" type="file" accept="image/*"></label>
+        <label><input id="motion" type="checkbox" checked> Animate marker</label>
+        <button id="reset" type="button">Plain dot</button>
+      </fieldset>
+      <p class="note">Your image stays in this tab. Vido never uploads it.</p>
+    </details>
   </section>
-  <p><a href="https://vido.yuxino.cn">Vido website</a> · <a href="../README.md">README</a> · <a href="../README_ZH.md" lang="zh">简体中文</a></p>
+  <footer>
+    <a href="https://vido.yuxino.cn">Vido website</a>
+    <a href="../README.md">README</a>
+    <a href="../README_ZH.md" lang="zh">简体中文</a>
+  </footer>
 </main></body></html>

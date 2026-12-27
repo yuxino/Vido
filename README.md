@@ -4,9 +4,9 @@
 
 Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
-## Try Vido 2.2.1
+## Try Vido 2.2.2
 
-Download `vido-2.2.1.zip` or `vido-2.2.1.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
+Download `vido-2.2.2.zip` or `vido-2.2.2.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
 
 Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
 
@@ -15,6 +15,8 @@ python3 -m http.server 4321 --bind 127.0.0.1
 ```
 
 Open the [local demo](http://127.0.0.1:4321/demo/index.html) or the [browser regression page](http://127.0.0.1:4321/tests/regression.html).
+
+Play the silent sample and choose English or 中文 under Captions. The [demo script](demo/demo.js) builds two WebVTT tracks in memory so you can test switching languages without a server. If your site limits `media-src` to `'self'`, supply same-origin `.vtt` URLs in `tracks` instead of the demo’s `blob:` URLs.
 
 ## Add a player
 
@@ -39,7 +41,7 @@ This example runs from an HTML file next to `dist/` on the local server. The nat
 
 The constructor also accepts an empty container with `src`, or an explicit `video` element. Existing `<source>` and `<track>` elements stay intact. For a plain script, load `dist/vido.min.js` and use `new vido(...)` or `new Vido(...)`.
 
-**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.2.1.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
+**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.2.2.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
 
 ```ts
 import Vido from 'vido';
@@ -124,7 +126,7 @@ Controls adapt to the width of the embed, even in a narrow column on a wide page
 
 - **Timeline** — Shift+Left/Right previews in one-second steps. Enter seeks to the preview, Escape cancels. Unmodified arrows and Home/End keep their native slider behavior.
 - **Mute button** — Up/Down adjusts volume by five percentage points where the browser allows it. While muted, Down preserves the previous volume and Up unmutes at 5%.
-- **Player surface** — Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen.
+- **Player surface** — Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen. K, M, F and Left/Right also work after clicking a toolbar button. Space activates the focused button. Sliders and menus keep their own keys.
 
 Speeds: 0.5×, 0.75×, 1×, 1.25×, 1.5×, 2×. Loading and media errors are visible; failed media can be retried. There is no HLS/DASH engine, playlist, account system, analytics or autoplay-with-sound workaround. Browser codec support and server byte-range support still matter.
 

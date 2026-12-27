@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.2
+
+- Use a plain timeline by default. Retired bundled markers and old website presets fall back to the dot without an image request.
+- Keep playback shortcuts available after clicking a toolbar button. Space still activates the focused button.
+- Try switching English and Chinese subtitles in the offline demo.
+
 ## 2.2.1
 
 - Preserve the previous volume when pressing Down on the mute button while muted. Unmuting no longer jumps to 100% after that keypress.

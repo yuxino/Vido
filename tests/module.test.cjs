@@ -705,11 +705,70 @@ test('the mute button handles volume steps when the range is hidden in a narrow 
 
 test('retired artwork stays on the dot without an image request; custom URLs still work', () => {
   const f = fixture(), image = f.el.querySelector('svg image');
-  f.player.setTheme({ avatar: '/docs/vido-avatar.png?v=1' });
-  assert.equal(image.getAttribute('href'), '');
-  assert.equal(f.el.classList.contains('vido-has-avatar'), false);
-  f.player.setTheme({ avatar: '/avatars/play.svg' });
-  assert.equal(image.getAttribute('href'), 'https://example.test/avatars/play.svg');
-  assert.equal(f.el.classList.contains('vido-has-avatar'), true);
+  for (const avatar of ['../docs/vido-avatar.png?v=1', '/docs/vido-avatar.png#icon',
+    'https://yuxino.github.io/Vido/docs/vido-avatar.png',
+    'https://raw.githubusercontent.com/yuxino/Vido/main/docs/vido-avatar.png']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), '');
+    assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  }
+  for (const avatar of ['/avatars/play.svg', '/uploads/vido-avatar.png', 'vido-avatar.png',
+    'https://cdn.example/docs/vido-avatar.png', '//cdn.example/docs/vido-avatar.png',
+    'https://raw.githubusercontent.com/example/site/main/docs/vido-avatar.png']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), new URL(avatar, f.el.ownerDocument.baseURI).href);
+    assert.equal(f.el.classList.contains('vido-has-avatar'), true);
+  }
+  f.player.destroy();
+});
+
+test('imported site themes retire only specific artwork before assigning SVG href', () => {
+  const f = fixture(), image = f.el.querySelector('svg image');
+  const root = 'https://img.yuxino.cn/fe-build/vido-web/26/';
+  const writes = [], set = image.setAttribute.bind(image);
+  image.setAttribute = (key, value) => {
+    if (key === 'href') writes.push(value);
+    set(key, value);
+  };
+  for (const path of ['media/vido-avatar.png?v=1', 'vido-portrait-chibi.webp', 'media/vido-avatar%2Epng']) {
+    f.player.setTheme({ avatar: '/my/icon.svg' });
+    writes.length = 0;
+    f.player.setTheme(JSON.parse(JSON.stringify({ avatar: root + path })));
+    assert.deepEqual(writes, ['']);
+    assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  }
+  for (const avatar of [root + 'media/other-happy.png', root + 'uploads/vido-avatar.png',
+    root.replace('/vido-web/', '/other/') + 'media/vido-avatar.png',
+    root.replace('img.yuxino.cn', 'cdn.example') + 'vido-portrait-chibi.webp']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), avatar);
+  }
+  f.player.destroy();
+});
+
+test('transport shortcuts stay local after pressing a toolbar button', () => {
+  const f = timeline(), play = f.control('play'), mute = f.control('mute');
+  play.focus(); play.click();
+  assert.equal(f.state.paused, false);
+  assert.equal(keydown(play, 'k'), true);
+  assert.equal(f.state.paused, true);
+  keydown(play, 'k', { repeat: true });
+  assert.equal(f.state.paused, true);
+  assert.equal(keydown(play, 'ArrowRight'), true);
+  assert.deepEqual(f.writes, [30]);
+  assert.equal(keydown(play, 'm'), true);
+  assert.equal(f.video.muted, true);
+  assert.equal(f.el.ownerDocument.activeElement, play);
+  assert.equal(keydown(mute, ' '), false);
+  assert.equal(keydown(play, 'Enter'), false);
+  for (const options of [{ ctrlKey: true }, { altKey: true }, { isComposing: true }]) {
+    assert.equal(keydown(play, 'k', options), false);
+  }
+  const other = f.el.ownerDocument.createElement('button');
+  f.el.append(other);
+  for (const target of [other, f.control('seek'), f.control('volume'), f.control('captions')]) {
+    assert.equal(keydown(target, 'k'), false);
+  }
+  assert.equal(f.state.paused, true);
   f.player.destroy();
 });

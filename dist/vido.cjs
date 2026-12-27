@@ -1,4 +1,4 @@
-/*! Vido 2.2.1 | MIT License */
+/*! Vido 2.2.2 | MIT License */
 "use strict";
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -60,16 +60,24 @@ function imageURL(src, doc) {
 }
 function markerURL(src, doc) {
   const url = imageURL(src, doc);
-  if (!url || !/^https?:/.test(url)) return url;
-  const path = new URL(url).pathname;
-  let name;
+  if (typeof src !== "string" || !/^https?:/.test(url)) return url;
+  const { hostname, pathname } = new URL(url);
+  let path;
   try {
-    name = decodeURIComponent(path).split("/").pop().toLowerCase();
+    path = decodeURIComponent(pathname).toLowerCase();
   } catch {
     return url;
   }
-  if (name === "vido-avatar.png") return "";
-  if (name.length !== 15 || !name.endsWith(".png")) return url;
+  const build = hostname === "img.yuxino.cn" && path.match(/^\/fe-build\/vido-web\/\d+\/(.+)$/);
+  if (build) {
+    if (build[1] === "vido-portrait-chibi.webp" || build[1] === "media/vido-avatar.png") return "";
+    if (!/^media\/[^/]+$/.test(build[1])) return url;
+  }
+  const hosted = hostname === "vido.yuxino.cn" || hostname === "yuxino.github.io" && path.startsWith("/vido/") || hostname === "raw.githubusercontent.com" && path.startsWith("/yuxino/vido/");
+  if (!build && !hosted && /^(?:https?:|[/\\]{2})/i.test(src.trim())) return url;
+  if (path.endsWith("/docs/vido-avatar.png")) return "";
+  const name = build ? build[1].slice("media/".length) : path.match(/\/avatars\/([^/]+)$/)?.[1];
+  if (!name || name.length !== 15 || !name.endsWith("-happy.png")) return url;
   let key = 0;
   for (const c of name) key = Math.imul(key, 31) + c.charCodeAt(0) | 0;
   return key === 1115171919 ? "" : url;
@@ -638,10 +646,11 @@ var Vido = class {
       this.timeline.cancel();
       this.sync();
     });
+    const buttons = [this.playButton, this.muteButton, this.speed, this.pipButton, this.fullButton];
     this.on(this.el, "keydown", (event) => {
-      if (event.target !== this.el && event.target !== v) return;
       const e = event;
-      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (event.target !== this.el && event.target !== v && (e.key === " " || !buttons.some((button) => button === event.target))) return;
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));

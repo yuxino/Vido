@@ -23,6 +23,15 @@ check('Volume down while muted preserves the previous level on unmute', () => {
   mute.click();
   assert(!video.muted && video.volume === 0.35);
 });
+check('M stays local after focusing Play, leaving Space to the button', () => {
+  const play = el.querySelector('[data-vido-control="play"]');
+  play.focus();
+  const key = key => play.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const muted = video.muted;
+  assert(!key('m') && video.muted !== muted, 'M did not toggle mute');
+  assert(key(' ') && document.activeElement === play, 'button lost native Space or focus');
+  assert(!key('m') && video.muted === muted);
+});
 check('Destroy restores usable native controls, position and class',()=>{player.destroy();assert(video.controls&&video.parentElement===el&&!el.classList.contains('vido')&&!el.querySelector('.vido-shell')&&el.firstElementChild.textContent==='Preserve me')});
 check('Destroy is idempotent and remount works',()=>{player.destroy();const next=new Vido({el,video});next.destroy();assert(video.controls)});
 check('A narrow flex embed keeps long times, captions and the speed menu in bounds', () => {
