@@ -2,14 +2,12 @@ const player = new Vido({
   el: '#player',
   lang: 'en',
   muted: true,
-  avatar: '../avatars/gavin-happy.png',
-  colors: ['#aaa0e8', '#efb4c5', '#f0d6a3', '#b9cbef'],
   preview: { src: '../docs/media/vido-frames.jpg', frames: 15, columns: 4 }
 });
 document.getElementById('tools').hidden = false;
 if (location.protocol === 'file:') {
   document.getElementById('preview').textContent =
-    'Hover or drag to preview a time. For thumbnails and the bundled avatar, serve the extracted folder over HTTP as shown in the README.';
+    'Hover or drag to preview a time. For thumbnails, serve the extracted folder over HTTP as shown in the README.';
 }
 let avatarURL;
 document.getElementById('avatar').addEventListener('change', event => {
