@@ -702,3 +702,14 @@ test('the mute button handles volume steps when the range is hidden in a narrow 
   assert.equal(f.dom.window.document.activeElement, mute);
   f.player.destroy();
 });
+
+test('retired artwork stays on the dot without an image request; custom URLs still work', () => {
+  const f = fixture(), image = f.el.querySelector('svg image');
+  f.player.setTheme({ avatar: '/docs/vido-avatar.png?v=1' });
+  assert.equal(image.getAttribute('href'), '');
+  assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  f.player.setTheme({ avatar: '/avatars/play.svg' });
+  assert.equal(image.getAttribute('href'), 'https://example.test/avatars/play.svg');
+  assert.equal(f.el.classList.contains('vido-has-avatar'), true);
+  f.player.destroy();
+});

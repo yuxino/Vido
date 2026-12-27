@@ -19,9 +19,9 @@ def player_files(package):
     # Use explicit files only. Never walk a checkout, follow links or copy local
     # build settings, lifecycle scripts or development dependencies.
     required = {
-        "LICENSE", "README.md", "README_ZH.md", "avatars/gavin-happy.png",
+        "LICENSE", "README.md", "README_ZH.md", "avatars/play.svg",
         "demo/index.html", "demo/demo.js", "tests/regression.html",
-        "docs/brand-artwork.md", "docs/migration-v2.md", "docs/vido-avatar.png",
+        "docs/brand-artwork.md", "docs/migration-v2.md",
         "docs/media/vido-motion.mp4", "docs/media/vido-motion.jpg", "docs/media/vido-frames.jpg",
         "dist/vido.js", "dist/vido.cjs", "dist/vido.min.js", "dist/vido.d.ts",
         "dist/vido.css", "dist/vido.min.css",

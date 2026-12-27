@@ -1,19 +1,14 @@
-<div align="center">
-  <img src="docs/vido-avatar.png" width="112" alt="Vido Q 版放映员头像">
-  <h1>vido 2</h1>
-  <p>网页视频播放器，进度条头像可以自己换。</p>
-  <a href="https://vido.yuxino.cn">网站与交互演示</a>
-</div>
+# Vido
 
-[English](README.md) · [简体中文](README_ZH.md)
+[在线演示](https://vido.yuxino.cn) · [English](README.md) · [简体中文](README_ZH.md)
 
-Vido 2 是用 TypeScript 编写的网页视频播放器，**不依赖框架，也没有运行时依赖**。播放、音量、进度、倍速和字幕控件放在画面下方，使用浏览器原生视频接口。进度条默认显示圆点，也可以换成自己的头像。
+Vido 2 是用 TypeScript 编写的网页视频播放器，**不依赖框架，也没有运行时依赖**。播放、音量、进度、倍速和字幕控件放在画面下方，使用浏览器原生视频接口。进度条默认显示圆点，也可以换成自己的图片。
 
 ## 试用 Vido 2.2.1
 
 从 [GitHub Releases](https://github.com/yuxino/Vido/releases) 下载 `vido-2.2.1.zip` 或 `vido-2.2.1.tgz`。两份发布包都带有构建好的播放器和离线演示，均不含开发工具和编辑器。GitHub 自动生成的 **Source code** 压缩包是整个仓库的源码快照。
 
-解压任一发布包，双击 `demo/index.html` 即可播放并预览时间。要查看缩略图、内置头像和浏览器回归页，请在包含 `demo/` 和 `dist/` 的目录启动本地 HTTP 服务。
+解压任一发布包，双击 `demo/index.html` 即可播放并预览时间。要查看缩略图和浏览器回归页，请在包含 `demo/` 和 `dist/` 的目录启动本地 HTTP 服务。
 
 ```bash
 python3 -m http.server 4321 --bind 127.0.0.1
@@ -37,7 +32,6 @@ python3 -m http.server 4321 --bind 127.0.0.1
   const player = new Vido({
     el: '#player',
     lang: 'zh',
-    avatar: 'avatars/gavin-happy.png',
     preview: { src: 'docs/media/vido-frames.jpg', frames: 15, columns: 4 }
   });
 </script>
@@ -76,13 +70,13 @@ player.destroy();
 | `avatar` | 小圆点 | 图片地址或 `false`；支持 SVG、普通图片和图片 blob URL |
 | `accent` | 中性深灰 | 进度和焦点颜色，接受 CSS 颜色值 |
 | `colors` | `false` | 2–6 个具体 CSS 颜色，组成略粗的分段进度条；`false` 恢复单色 |
-| `motion` | `true` | 播放时头像轻轻晃动；始终尊重系统的减少动态效果设置 |
+| `motion` | `true` | 播放时标记轻轻晃动；始终尊重系统的减少动态效果设置 |
 | `autoplay`、`muted`、`loop` | 沿用已有视频 | 原生播放设置；自动播放一定从静音开始 |
 | `playsinline` | `true` | 支持时在手机页面内播放 |
 | `tracks` | 不新增 | WebVTT 字幕：`{src, srclang, label, default?}` |
 | `w`、`h` | 自适应 | 兼容旧版的宽度和视频区域高度，接受 CSS 长度或像素数字 |
 
-`setTheme()` 只更新传入的字段。`avatar: false` 会换回圆点。头像通过 SVG 的 `<image>` 地址加载，不把外部 SVG 代码插进页面。你可以在自己的上传界面里创建图片 blob URL，再传给播放器；不用时由你的应用释放这个 URL。Vido 不上传图片、不记录观看行为，也不保存偏好。
+`setTheme()` 只更新传入的字段。`avatar: false` 会换回圆点。图片通过 SVG 的 `<image>` 地址加载，不把外部 SVG 代码插进页面。你可以在自己的上传界面里创建图片 blob URL，再传给播放器；不用时由你的应用释放这个 URL。Vido 不上传图片、不记录观看行为，也不保存偏好。
 
 想让进度条带一点柔和的颜色，可以在创建时或 `setTheme()` 里传入：
 
@@ -91,7 +85,7 @@ player.setTheme({ colors: ['#aaa0e8', '#efb4c5', '#f0d6a3', '#b9cbef'] });
 player.setTheme({ colors: false }); // 换回单色。
 ```
 
-只给进度条上色，按钮仍保持中性。彩色进度条稍粗一点，各段之间留有细小间隔。每组需要 2–6 个浏览器支持的颜色值；整组中有无效颜色时，保留原来的主题。这里不接受 CSS 变量或全局关键字。头像动态效果和系统的减少动态效果设置不受影响。
+只给进度条上色，按钮仍保持中性。彩色进度条稍粗一点，各段之间留有细小间隔。每组需要 2–6 个浏览器支持的颜色值；整组中有无效颜色时，保留原来的主题。这里不接受 CSS 变量或全局关键字。标记动态效果和系统的减少动态效果设置不受影响。
 
 有字幕轨道时才显示字幕选择。跨域 VTT 需要服务器允许 CORS，并为视频设置 `crossorigin`。画中画和全屏按浏览器能力显示，是否能打开还受权限限制；iPhone 可以使用系统原生全屏。在限制网页音量调节的手机上，用设备音量键。
 
@@ -150,11 +144,11 @@ Vido 在第一次预览时才请求这张图，只请求一次。没有配置或
 
 演示使用已获授权的原创无声动画《晚班列车》（*The evening train*）。视频 `vido-motion.mp4`、封面 `vido-motion.jpg` 和预览雪碧图 `vido-frames.jpg`（15 帧，4 列）均从本地 `docs/media/` 目录加载。
 
-Vido 代码使用 [MIT 许可](LICENSE)。只有旧版 GitHub Pages 演示仍加载 Vue 1.0.26。角色素材见[品牌图片说明](docs/brand-artwork.md)。
+Vido 代码使用 [MIT 许可](LICENSE)。只有旧版 GitHub Pages 演示仍加载 Vue 1.0.26。进度标记见[图片说明](docs/brand-artwork.md)。
 
-## 进度条头像
+## 进度标记
 
-通过 HTTP 打开演示时使用 `avatars/gavin-happy.png`，是 Gavin 的白发、淡紫眼睛、月亮蝴蝶结角色头像。图片为 192 × 192 透明 PNG，独立于 JavaScript，由 SVG 进度标记显示。将它的地址传给 `avatar`，或换成自己的图片；进度条配色通过 `colors` 单独设置。
+演示默认使用圆点。要试用播放图标，在上面的示例中加入 `avatar: 'avatars/play.svg'`。也可以提供自己的图片地址。旧版内置标记已移除，原来的配置会显示圆点。
 
 ## 旧版 GitHub Pages 演示
 

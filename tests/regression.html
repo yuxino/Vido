@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vido 2 browser regression</title><link rel="stylesheet" href="../dist/vido.css"><style>body{font:15px/1.6 system-ui;margin:32px clamp(0px, 50% - 160px, 32px);max-width:800px}#fixture{max-width:640px}li{margin:6px 0}</style><h1>Vido 2 browser regression</h1><p id="summary">Running…</p><ol id="results"></ol><div id="fixture"></div><script type="module">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Vido 2 browser regression</title><link rel="stylesheet" href="../dist/vido.css"><style>body{font:15px/1.6 system-ui;margin:32px clamp(0px, 50% - 160px, 32px);max-width:800px}#fixture{max-width:640px}li{margin:6px 0}</style><h1>Vido 2 browser regression</h1><p id="summary">Running…</p><ol id="results"></ol><div id="fixture"></div><script type="module">
 import Vido from '../dist/vido.js';
 let passed=0, failed=0;
 const check=(name,fn)=>{const li=document.createElement('li');try{fn();passed++;li.textContent='PASS · '+name}catch(e){failed++;li.textContent='FAIL · '+name+': '+e.message}document.querySelector('#results').append(li)};
@@ -9,7 +9,7 @@ const player=new Vido({el,video,lang:'en'});
 check('Native video and source nodes preserved',()=>assert(player.video===video&&video.querySelector('source')===source));
 check('Controls replace native controls only after enhancement',()=>assert(!video.controls&&el.querySelector('[data-vido-control="play"]')));
 check('Unknown duration disables seek',()=>assert(el.querySelector('[data-vido-control="seek"]').disabled));
-check('Avatar uses an SVG image URL',()=>{player.setTheme({avatar:'../docs/vido-avatar.png',motion:false});assert(el.querySelector('svg image').getAttribute('href').endsWith('/docs/vido-avatar.png'));assert(el.dataset.vidoMotion==='false')});
+check('Avatar uses an SVG image URL',()=>{player.setTheme({avatar:'../avatars/play.svg',motion:false});assert(el.querySelector('svg image').getAttribute('href').endsWith('/avatars/play.svg'));assert(el.dataset.vidoMotion==='false')});
 check('Script URL cannot become avatar',()=>{player.setTheme({avatar:'javascript:alert(1)'});assert(el.querySelector('svg image').getAttribute('href')==='')});
 check('Double mount is rejected',()=>{let rejected=false;try{new Vido({el})}catch{rejected=true}assert(rejected)});
 check('Volume down while muted preserves the previous level on unmute', () => {

@@ -1,11 +1,6 @@
-<div align="center">
-  <img src="docs/vido-avatar.png" width="112" alt="Vido chibi projectionist portrait">
-  <h1>vido 2</h1>
-  <p>A web video player with a customizable progress avatar.</p>
-  <a href="https://vido.yuxino.cn">Website & interactive demo</a>
-</div>
+# Vido
 
-[English](README.md) · [简体中文](README_ZH.md)
+[Live demo](https://vido.yuxino.cn) · [English](README.md) · [简体中文](README_ZH.md)
 
 Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
@@ -13,7 +8,7 @@ Vido 2 is a TypeScript video player for websites, with **no framework or runtime
 
 Download `vido-2.2.1.zip` or `vido-2.2.1.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
 
-Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails, the bundled avatar and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
+Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
 
 ```bash
 python3 -m http.server 4321 --bind 127.0.0.1
@@ -37,7 +32,6 @@ This example runs from an HTML file next to `dist/` on the local server. The nat
   const player = new Vido({
     el: '#player',
     lang: 'en',
-    avatar: 'avatars/gavin-happy.png',
     preview: { src: 'docs/media/vido-frames.jpg', frames: 15, columns: 4 }
   });
 </script>
@@ -150,11 +144,11 @@ See [the 1.x → 2.0 migration notes](docs/migration-v2.md). Vue model methods a
 
 The demo includes *The evening train* (《晚班列车》), an original silent animation used with permission. It loads the video (`vido-motion.mp4`), poster (`vido-motion.jpg`) and preview sprite (`vido-frames.jpg`, 15 frames in 4 columns) from the local `docs/media/` folder.
 
-Vido code is [MIT licensed](LICENSE). Only the legacy GitHub Pages demo still loads Vue 1.0.26. Artwork is documented in [brand artwork notes](docs/brand-artwork.md).
+Vido code is [MIT licensed](LICENSE). Only the legacy GitHub Pages demo still loads Vue 1.0.26. See the [progress marker notes](docs/brand-artwork.md).
 
-## Progress avatar
+## Progress marker
 
-Over HTTP, the demo uses `avatars/gavin-happy.png`, a 192 × 192 transparent PNG of Gavin's white-haired character with lavender eyes and a crescent-moon bow. The image is separate from the JavaScript and displayed inside the SVG progress marker. Use it as your `avatar` option, or supply your own image URL. Set `colors` separately to change the progress bar's palette.
+The demo starts with a dot. To try a play icon, add `avatar: 'avatars/play.svg'` to the example above. You can also use your own image URL. The retired bundled marker falls back to the dot.
 
 ## Legacy GitHub Pages demo
 

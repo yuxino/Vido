@@ -58,3 +58,11 @@ test('current and legacy demos use only the local silent sample', () => {
   }
   for (const match of text('demo/demo.js').matchAll(/(?:avatar|src): '\.\.\/([^']+)'/g)) assert.ok(contents.has(match[1]), match[1]);
 });
+
+test('default embeds use the native dot and the optional marker is self-contained', () => {
+  assert.deepEqual([...contents].filter(file => file.startsWith('avatars/')), ['avatars/play.svg']);
+  assert.deepEqual([...contents].filter(file => /\.(png|webp|gif|jpe?g)$/i.test(file)).sort(),
+    ['docs/media/vido-frames.jpg', 'docs/media/vido-motion.jpg']);
+  assert.doesNotMatch(text('avatars/play.svg'), /<image|<script|href=|url\(/i);
+  assert.doesNotMatch(text('demo/demo.js').split('});')[0], /avatar\s*:/);
+});

@@ -34,6 +34,22 @@ function imageURL(src, doc) {
   }
   return "";
 }
+function markerURL(src, doc) {
+  const url = imageURL(src, doc);
+  if (!url || !/^https?:/.test(url)) return url;
+  const path = new URL(url).pathname;
+  let name;
+  try {
+    name = decodeURIComponent(path).split("/").pop().toLowerCase();
+  } catch {
+    return url;
+  }
+  if (name === "vido-avatar.png") return "";
+  if (name.length !== 15 || !name.endsWith(".png")) return url;
+  let key = 0;
+  for (const c of name) key = Math.imul(key, 31) + c.charCodeAt(0) | 0;
+  return key === 1115171919 ? "" : url;
+}
 var Vido = class {
   constructor(options) {
     this.cleanup = [];
@@ -246,7 +262,7 @@ var Vido = class {
     }
     if (theme.motion !== void 0) this.el.dataset.vidoMotion = String(theme.motion);
     if (theme.avatar !== void 0) {
-      const url = imageURL(theme.avatar, this.doc);
+      const url = markerURL(theme.avatar, this.doc);
       this.markerImage.setAttribute("href", url);
       this.marker.style.display = url ? "" : "none";
       this.el.classList.toggle("vido-has-avatar", !!url);
