@@ -530,6 +530,7 @@ var Vido = class {
       const e = event;
       if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey || e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       e.preventDefault();
+      if (v.muted && e.key === "ArrowDown") return;
       this.volume.value = String(Number(this.volume.value) + (e.key === "ArrowUp" ? 0.05 : -0.05));
       adjustVolume();
     });

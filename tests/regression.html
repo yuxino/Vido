@@ -12,6 +12,17 @@ check('Unknown duration disables seek',()=>assert(el.querySelector('[data-vido-c
 check('Avatar uses an SVG image URL',()=>{player.setTheme({avatar:'../docs/vido-avatar.png',motion:false});assert(el.querySelector('svg image').getAttribute('href').endsWith('/docs/vido-avatar.png'));assert(el.dataset.vidoMotion==='false')});
 check('Script URL cannot become avatar',()=>{player.setTheme({avatar:'javascript:alert(1)'});assert(el.querySelector('svg image').getAttribute('href')==='')});
 check('Double mount is rejected',()=>{let rejected=false;try{new Vido({el})}catch{rejected=true}assert(rejected)});
+check('Volume down while muted preserves the previous level on unmute', () => {
+  const mute = el.querySelector('[data-vido-control="mute"]');
+  video.volume = 0.35;
+  mute.focus();
+  mute.click();
+  const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+  mute.dispatchEvent(down);
+  assert(down.defaultPrevented && video.muted && document.activeElement === mute);
+  mute.click();
+  assert(!video.muted && video.volume === 0.35);
+});
 check('Destroy restores usable native controls, position and class',()=>{player.destroy();assert(video.controls&&video.parentElement===el&&!el.classList.contains('vido')&&!el.querySelector('.vido-shell')&&el.firstElementChild.textContent==='Preserve me')});
 check('Destroy is idempotent and remount works',()=>{player.destroy();const next=new Vido({el,video});next.destroy();assert(video.controls)});
 check('A narrow flex embed keeps long times, captions and the speed menu in bounds', () => {
