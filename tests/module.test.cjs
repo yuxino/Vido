@@ -722,6 +722,30 @@ test('retired artwork stays on the dot without an image request; custom URLs sti
   f.player.destroy();
 });
 
+test('imported site themes retire only specific artwork before assigning SVG href', () => {
+  const f = fixture(), image = f.el.querySelector('svg image');
+  const root = 'https://img.yuxino.cn/fe-build/vido-web/26/';
+  const writes = [], set = image.setAttribute.bind(image);
+  image.setAttribute = (key, value) => {
+    if (key === 'href') writes.push(value);
+    set(key, value);
+  };
+  for (const path of ['media/vido-avatar.png?v=1', 'vido-portrait-chibi.webp', 'media/vido-avatar%2Epng']) {
+    f.player.setTheme({ avatar: '/my/icon.svg' });
+    writes.length = 0;
+    f.player.setTheme(JSON.parse(JSON.stringify({ avatar: root + path })));
+    assert.deepEqual(writes, ['']);
+    assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  }
+  for (const avatar of [root + 'media/other-happy.png', root + 'uploads/vido-avatar.png',
+    root.replace('/vido-web/', '/other/') + 'media/vido-avatar.png',
+    root.replace('img.yuxino.cn', 'cdn.example') + 'vido-portrait-chibi.webp']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), avatar);
+  }
+  f.player.destroy();
+});
+
 test('transport shortcuts stay local after pressing a toolbar button', () => {
   const f = timeline(), play = f.control('play'), mute = f.control('mute');
   play.focus(); play.click();

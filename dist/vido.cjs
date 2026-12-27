@@ -68,11 +68,16 @@ function markerURL(src, doc) {
   } catch {
     return url;
   }
+  const build = hostname === "img.yuxino.cn" && path.match(/^\/fe-build\/vido-web\/\d+\/(.+)$/);
+  if (build) {
+    if (build[1] === "vido-portrait-chibi.webp" || build[1] === "media/vido-avatar.png") return "";
+    if (!/^media\/[^/]+$/.test(build[1])) return url;
+  }
   const hosted = hostname === "vido.yuxino.cn" || hostname === "yuxino.github.io" && path.startsWith("/vido/") || hostname === "raw.githubusercontent.com" && path.startsWith("/yuxino/vido/");
-  if (!hosted && /^(?:https?:|[/\\]{2})/i.test(src.trim())) return url;
+  if (!build && !hosted && /^(?:https?:|[/\\]{2})/i.test(src.trim())) return url;
   if (path.endsWith("/docs/vido-avatar.png")) return "";
-  const name = path.match(/\/avatars\/([^/]{11}\.png)$/)?.[1];
-  if (!name) return url;
+  const name = build ? build[1].slice("media/".length) : path.match(/\/avatars\/([^/]+)$/)?.[1];
+  if (!name || name.length !== 15 || !name.endsWith("-happy.png")) return url;
   let key = 0;
   for (const c of name) key = Math.imul(key, 31) + c.charCodeAt(0) | 0;
   return key === 1115171919 ? "" : url;
