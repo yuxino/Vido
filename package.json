@@ -1,6 +1,6 @@
 {
   "name": "vido",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "A framework-free web video player with a customizable progress avatar.",
   "type": "module",
   "main": "dist/vido.cjs",

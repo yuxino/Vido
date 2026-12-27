@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+- Preserve the previous volume when pressing Down on the mute button while muted. Unmuting no longer jumps to 100% after that keypress.
+- Measure the speed menu and player after focus scrolls the browser regression page on small screens.
+
 ## 2.2.0
 
 - Pass `{ tracks, poster, preview }` to `setSource` to replace subtitles and artwork together. Omit `tracks` to keep the current subtitles or pass `[]` to clear only the tracks Vido added. Existing positional calls still work.
