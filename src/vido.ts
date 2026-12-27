@@ -609,10 +609,14 @@ export class Vido {
     this.on(this.fullButton, 'click', () => { void this.fullscreen(); });
     this.on(this.pipButton, 'click', () => { void this.pictureInPicture(); });
     for (const name of ['fullscreenchange', 'webkitfullscreenchange']) this.on(this.doc, name, () => { this.timeline.cancel(); this.sync(); });
+    const buttons = [this.playButton, this.muteButton, this.speed, this.pipButton, this.fullButton];
     this.on(this.el, 'keydown', event => {
-      if (event.target !== this.el && event.target !== v) return;
       const e = event as KeyboardEvent;
-      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      // After a click, focus stays on the toolbar. Keep native Space activation
+      // and leave sliders, caption selection, speed options and host inputs alone.
+      if (event.target !== this.el && event.target !== v &&
+          (e.key === ' ' || !buttons.some(button => button === event.target))) return;
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));

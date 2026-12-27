@@ -16,6 +16,8 @@ python3 -m http.server 4321 --bind 127.0.0.1
 
 Open the [local demo](http://127.0.0.1:4321/demo/index.html) or the [browser regression page](http://127.0.0.1:4321/tests/regression.html).
 
+Play the silent sample and choose English or 中文 under Captions. The [demo script](demo/demo.js) builds two WebVTT tracks in memory so you can test switching languages without a server. If your site limits `media-src` to `'self'`, supply same-origin `.vtt` URLs in `tracks` instead of the demo’s `blob:` URLs.
+
 ## Add a player
 
 This example runs from an HTML file next to `dist/` on the local server. The native video also works before JavaScript loads.
@@ -124,7 +126,7 @@ Controls adapt to the width of the embed, even in a narrow column on a wide page
 
 - **Timeline** — Shift+Left/Right previews in one-second steps. Enter seeks to the preview, Escape cancels. Unmodified arrows and Home/End keep their native slider behavior.
 - **Mute button** — Up/Down adjusts volume by five percentage points where the browser allows it. While muted, Down preserves the previous volume and Up unmutes at 5%.
-- **Player surface** — Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen.
+- **Player surface** — Space/K toggles playback, Left/Right seeks five seconds, M toggles mute and F opens fullscreen. K, M, F and Left/Right also work after clicking a toolbar button. Space activates the focused button. Sliders and menus keep their own keys.
 
 Speeds: 0.5×, 0.75×, 1×, 1.25×, 1.5×, 2×. Loading and media errors are visible; failed media can be retried. There is no HLS/DASH engine, playlist, account system, analytics or autoplay-with-sound workaround. Browser codec support and server byte-range support still matter.
 

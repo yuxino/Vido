@@ -1,7 +1,29 @@
+// Inline WebVTT keeps the two sample tracks available when opened from disk.
+function subtitles(srclang, label, first, second, third) {
+  const text = `WEBVTT
+
+00:00.000 --> 00:03.000
+${first}
+
+00:03.000 --> 00:06.000
+${second}
+
+00:06.000 --> 00:09.300
+${third}
+`;
+  const src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+  return { src, srclang, label };
+}
+const tracks = [
+  subtitles('en', 'English', 'The last train crosses the valley.', 'Its windows glow in the dusk.', 'The moon hangs over the hills.'),
+  subtitles('zh', '中文', '末班列车驶过山谷。', '暮色中，车窗亮着暖光。', '一轮明月悬在山间。')
+];
+
 const player = new Vido({
   el: '#player',
   lang: 'en',
   muted: true,
+  tracks,
   preview: { src: '../docs/media/vido-frames.jpg', frames: 15, columns: 4 }
 });
 document.getElementById('tools').hidden = false;
@@ -27,5 +49,6 @@ document.getElementById('reset').addEventListener('click', () => {
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   player.destroy();
+  tracks.forEach(track => URL.revokeObjectURL(track.src));
   if (avatarURL) URL.revokeObjectURL(avatarURL);
 });

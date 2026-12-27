@@ -617,10 +617,11 @@ var Vido = class {
       this.timeline.cancel();
       this.sync();
     });
+    const buttons = [this.playButton, this.muteButton, this.speed, this.pipButton, this.fullButton];
     this.on(this.el, "keydown", (event) => {
-      if (event.target !== this.el && event.target !== v) return;
       const e = event;
-      if (isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (event.target !== this.el && event.target !== v && (e.key === " " || !buttons.some((button) => button === event.target))) return;
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));
