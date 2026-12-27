@@ -705,11 +705,19 @@ test('the mute button handles volume steps when the range is hidden in a narrow 
 
 test('retired artwork stays on the dot without an image request; custom URLs still work', () => {
   const f = fixture(), image = f.el.querySelector('svg image');
-  f.player.setTheme({ avatar: '/docs/vido-avatar.png?v=1' });
-  assert.equal(image.getAttribute('href'), '');
-  assert.equal(f.el.classList.contains('vido-has-avatar'), false);
-  f.player.setTheme({ avatar: '/avatars/play.svg' });
-  assert.equal(image.getAttribute('href'), 'https://example.test/avatars/play.svg');
-  assert.equal(f.el.classList.contains('vido-has-avatar'), true);
+  for (const avatar of ['../docs/vido-avatar.png?v=1', '/docs/vido-avatar.png#icon',
+    'https://yuxino.github.io/Vido/docs/vido-avatar.png',
+    'https://raw.githubusercontent.com/yuxino/Vido/main/docs/vido-avatar.png']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), '');
+    assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  }
+  for (const avatar of ['/avatars/play.svg', '/uploads/vido-avatar.png', 'vido-avatar.png',
+    'https://cdn.example/docs/vido-avatar.png', '//cdn.example/docs/vido-avatar.png',
+    'https://raw.githubusercontent.com/example/site/main/docs/vido-avatar.png']) {
+    f.player.setTheme({ avatar });
+    assert.equal(image.getAttribute('href'), new URL(avatar, f.el.ownerDocument.baseURI).href);
+    assert.equal(f.el.classList.contains('vido-has-avatar'), true);
+  }
   f.player.destroy();
 });
