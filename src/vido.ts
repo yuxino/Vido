@@ -619,11 +619,12 @@ export class Vido {
     this.on(this.el, 'keydown', event => {
       const e = event as KeyboardEvent;
       if (e.defaultPrevented || isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
-      // After a click, focus stays on the toolbar. Keep native Space activation
-      // and leave sliders, caption selection, speed options and host inputs alone.
-      if (event.target !== this.el && event.target !== v &&
+      // The range keeps focus after a drag. Allow playback keys there without
+      // hijacking native slider navigation or Space on a toolbar button.
+      const onSeek = event.target === this.seek && this.seek.matches(':focus');
+      if (!onSeek && event.target !== this.el && event.target !== v &&
           (e.key === ' ' || !buttons.some(button => button === event.target))) return;
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) {
+      if (!onSeek && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
         this.sync();
@@ -713,7 +714,7 @@ class Timeline {
     seek.before(this.tick);
     this.popup.hidden = this.frame.hidden = this.tick.hidden = true;
     seek.setAttribute('aria-description', labels.seekHint);
-    seek.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight Enter Escape');
+    seek.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight Enter Escape Space K M F');
 
     // Some touch browsers fire native range input even after pointerdown is
     // cancelled. Route pointers through the rail and keep the range for keys/AT.

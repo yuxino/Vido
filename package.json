@@ -1,6 +1,6 @@
 {
   "name": "vido",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "An HTML5 video player for websites with no runtime dependencies.",
   "type": "module",
   "main": "dist/vido.cjs",

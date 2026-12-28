@@ -772,3 +772,82 @@ test('transport shortcuts stay local after pressing a toolbar button', () => {
   assert.equal(f.state.paused, true);
   f.player.destroy();
 });
+
+test('after dragging, the focused timeline keeps playback keys and native navigation', () => {
+  const f = timeline();
+  let requests = 0;
+  f.el.requestFullscreen = () => { requests++; };
+  f.video.play();
+  f.pointer('pointerdown', 80);
+  f.pointer('pointerup', 130);
+  assert.equal(f.el.ownerDocument.activeElement, f.seek);
+  for (const key of ['k', ' ', 'm', 'f']) {
+    assert.equal(keydown(f.seek, key), true);
+    assert.equal(keydown(f.seek, key, { repeat: true }), true);
+    if (key === 'k') assert.equal(f.state.paused, true);
+  }
+  assert.equal(f.state.paused, false);
+  assert.equal(f.video.muted, true);
+  assert.equal(requests, 1);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+    assert.equal(keydown(f.seek, key), false);
+  }
+  for (const options of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }]) {
+    assert.equal(keydown(f.seek, ' ', options), false);
+  }
+  assert.deepEqual(f.writes, [50]);
+  assert.equal(keydown(f.seek, 'ArrowRight', { shiftKey: true }), true);
+  assert.equal(keydown(f.seek, 'Enter'), true);
+  assert.deepEqual(f.writes, [50, 51]);
+  f.player.destroy();
+});
+
+test('timeline keys respect host forms, modifiers, composition and lost focus', () => {
+  const f = timeline(), doc = f.el.ownerDocument;
+  const form = doc.createElement('form');
+  form.innerHTML = '<input type="text"><textarea></textarea><select><option>English</option></select>';
+  f.el.append(form);
+  let requests = 0;
+  f.el.requestFullscreen = () => { requests++; };
+  f.seek.focus();
+  assert.equal(doc.activeElement, f.seek);
+  for (const flags of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+    for (const key of [' ', 'k', 'm', 'f']) assert.equal(keydown(f.seek, key, flags), false);
+  }
+  for (const field of [...form.elements, f.control('volume')]) {
+    field.focus();
+    assert.equal(doc.activeElement, field);
+    for (const key of [' ', 'k', 'm', 'f', 'ArrowRight']) assert.equal(keydown(field, key), false);
+    assert.equal(keydown(f.seek, 'k'), false);
+  }
+  assert.deepEqual([f.state.playCalls, f.state.pauseCalls, requests], [0, 0, 0]);
+  assert.equal(f.video.muted, false);
+  assert.deepEqual(f.writes, []);
+  f.player.destroy();
+});
+
+test('timeline keys follow focus between players in the same document', () => {
+  const f = timeline(), doc = f.el.ownerDocument;
+  const host = doc.createElement('div'), video = doc.createElement('video');
+  host.append(video);
+  f.el.after(host);
+  Object.defineProperty(video, 'duration', { value: 60 });
+  const tracks = new f.dom.window.EventTarget();
+  tracks[Symbol.iterator] = function* () {};
+  Object.defineProperty(video, 'textTracks', { value: tracks });
+  const other = new Vido({ el: host, video });
+  const seek = host.querySelector('[data-vido-control="seek"]');
+  f.seek.focus();
+  assert.equal(keydown(f.seek, 'm'), true);
+  assert.deepEqual([f.video.muted, video.muted], [true, false]);
+  seek.focus();
+  assert.equal(doc.activeElement, seek);
+  assert.equal(keydown(f.seek, 'm'), false);
+  assert.equal(keydown(seek, 'm'), true);
+  assert.deepEqual([f.video.muted, video.muted], [true, true]);
+  assert.equal(doc.activeElement, seek);
+  other.destroy();
+  assert.equal(keydown(seek, 'm'), false);
+  assert.equal(f.video.muted, true);
+  f.player.destroy();
+});

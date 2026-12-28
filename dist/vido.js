@@ -1,4 +1,4 @@
-/*! Vido 2.2.2 | MIT License */
+/*! Vido 2.2.3 | MIT License */
 
 // src/vido.ts
 var strings = {
@@ -626,8 +626,9 @@ var Vido = class {
     this.on(this.el, "keydown", (event) => {
       const e = event;
       if (e.defaultPrevented || isComposing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (event.target !== this.el && event.target !== v && (e.key === " " || !buttons.some((button) => button === event.target))) return;
-      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
+      const onSeek = event.target === this.seek && this.seek.matches(":focus");
+      if (!onSeek && event.target !== this.el && event.target !== v && (e.key === " " || !buttons.some((button) => button === event.target))) return;
+      if (!onSeek && (e.key === "ArrowLeft" || e.key === "ArrowRight") && this.timeline.available()) {
         e.preventDefault();
         v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));
         this.sync();
@@ -714,7 +715,7 @@ var Timeline = class {
     seek.before(this.tick);
     this.popup.hidden = this.frame.hidden = this.tick.hidden = true;
     seek.setAttribute("aria-description", labels.seekHint);
-    seek.setAttribute("aria-keyshortcuts", "Shift+ArrowLeft Shift+ArrowRight Enter Escape");
+    seek.setAttribute("aria-keyshortcuts", "Shift+ArrowLeft Shift+ArrowRight Enter Escape Space K M F");
     const rail = seek.parentElement;
     if (doc.defaultView?.PointerEvent) rail.classList.add("vido-pointer");
     on(rail, "pointerdown", (event) => {
