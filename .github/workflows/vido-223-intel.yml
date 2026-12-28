@@ -1,0 +1,78 @@
+name: Vido 2.2.3 Intel fullscreen evidence
+on:
+  push:
+    branches:
+      - 'qa/vido-223-intel'
+permissions: {}
+concurrency:
+  group: vido-223-foreground
+  cancel-in-progress: false
+jobs:
+  third:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'yuxino/Vido' && github.repository_id == '62889105' &&
+      github.event.repository.visibility == 'public' && github.event.repository.fork == false &&
+      github.ref_type == 'branch' && github.ref == 'refs/heads/qa/vido-223-intel' &&
+      github.event.created == true && github.event.deleted == false && github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.run_number == '1' && github.run_attempt == '1'
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - name: Verify public inputs and check the focused timeline once
+        shell: bash
+        env:
+          VIDO_HOST: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/qa/vido-223-intel ]]
+          [[ "$GITHUB_RUN_NUMBER" == 1 && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$VIDO_HOST" == github-hosted && "$RUNNER_ARCH" == X64 ]]
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$(uname -m)" == x86_64 && "$(sw_vers -productVersion)" == 15.* ]]
+          sw_vers -productVersion
+          uname -m
+          umask 077
+          cd "$(mktemp -d "$RUNNER_TEMP/vido.XXXXXXXX")"
+          mkdir page
+          # No checkout, secret, package manager, third-party action or uploaded artifact.
+          get() { curl -q --proto '=https' --proto-redir '=https' -fsSL --max-time 30 "$1" -o "$2"; }
+          for f in Probe.m launch.swift judge.cjs index.html probe.js watch.js rules.js; do
+            get "https://raw.githubusercontent.com/yuxino/Vido/$GITHUB_SHA/qa/vido-223/$f" "$f"
+          done
+          get 'https://github.com/yuxino/Vido/releases/download/v2.2.3/vido-2.2.3.zip' vido.zip
+          shasum -a 256 -c - <<'SUMS'
+          93a69803216ee73185091d9c81a6592e3221b3c737350fe5c844c7e457a6f245  Probe.m
+          5f18e693399997b8acfde82e2b209e7d6d5deb8209ed6acf85d61ecbe224a279  index.html
+          5f64560adf8f7fab3e3602c14ef2f753955b790c00ddd1ab81e30d22ce6c9bcd  judge.cjs
+          2636a240de7a98a6235de10e81201da11682dc6f0d4f70cbbe31435665b115cd  launch.swift
+          8eb0fd7ec8e1cec7ed655ce0543c8a38200b3ef1f4bcf3539d423122dd66f5ee  probe.js
+          f873414f66da4274879c3b9fc9cbf99206891f70ad44a99e4deaacba8d99544f  rules.js
+          e5f89568290fa4c9f4d920a1c13ae9c731ed73b831a043280dbbcb9da743fef1  watch.js
+          7e3d68128d51d57c147d384cb7d14a6857f92e7f02c227377a1d87c55616c132  vido.zip
+          SUMS
+          for f in vido.min.js vido.css; do
+            unzip -p vido.zip "vido-2.2.3/dist/$f" > "page/$f"
+          done
+          mv index.html probe.js watch.js rules.js page/
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, re
+          b = re.search(rb'<template id="clip">([^<]+)</template>', Path('page/index.html').read_bytes())
+          clip = base64.b64decode(b[1],validate=True)
+          if hashlib.sha256(clip).hexdigest() != 'd339f1bcda60699f3f08bcb97c132661bd338cb8aa9e595fc24f8abe5a3156b5' :
+              raise SystemExit('Sample mismatch')
+          PY
+          xcrun clang -mmacosx-version-min=14.0 -fobjc-arc -framework Cocoa -framework CoreGraphics -framework WebKit Probe.m -o VidoLocalInput
+          xcrun swiftc launch.swift -o RunDiagnostic
+          status=0
+          ./RunDiagnostic --run-once > launch.txt 2>&1 || status=$?
+          case "$status" in
+            78) echo 'Guest desktop unavailable. No verified interaction.'; exit 1 ;;
+            0) echo 'Foreground observed, test exited, prior guest foreground restored.' ;;
+            *) echo 'Guest launch, foreground, recovery or exit incomplete.' ;;
+          esac
+          node judge.cjs "$status"
+          [[ "$status" == 0 ]]
