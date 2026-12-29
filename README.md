@@ -134,7 +134,7 @@ Stable `data-vido-control` selectors: `player`, `play`, `seek`, `mute`, `volume`
 
 ## Checks and migration
 
-**Source checkout only.** Use Node 22.13+ and pnpm 11.29.1 at the repository root. Run `pnpm install --frozen-lockfile --strict-peer-dependencies`, then `pnpm test`. `pnpm run build` generates ESM, CommonJS, browser globals and TypeScript declarations, checks types and enforces the 15 KiB gzip budget for the browser runtime.
+**Source checkout only.** Use Node 22.13+ and pnpm 12.31.0 at the repository root. Run `pnpm install --frozen-lockfile --strict-peer-dependencies`, then `pnpm test`. `pnpm run build` generates ESM, CommonJS, browser globals and TypeScript declarations, checks types and enforces the 15 KiB gzip budget for the browser runtime.
 
 After the build, `python3 scripts/package-player.py <new-directory>` creates the ZIP, TGZ and `SHA256SUMS` locally.
 

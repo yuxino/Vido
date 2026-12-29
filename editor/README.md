@@ -4,7 +4,7 @@ A local, single-clip editor next to (not inside) the Vido player. It is an exper
 
 ## Run
 
-Use Node 24 or newer and pnpm 11.29.1. Install the editor separately from the player.
+Use Node 24 or newer and pnpm 12.31.0. Install the editor separately from the player.
 
 ```sh
 # From the Vido repository root: unchanged player.
