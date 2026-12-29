@@ -17,9 +17,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
+      - run: corepack enable pnpm
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-core-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile --strict-peer-dependencies
+      - run: pnpm test
       - name: Check committed distribution files
         run: git diff --exit-code -- dist
   editor-checks:
@@ -32,9 +38,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: editor/package-lock.json
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+      - run: corepack enable pnpm
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-editor-${{ hashFiles('editor/pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile --strict-peer-dependencies --ignore-scripts
+      - run: pnpm run check
+      - run: pnpm test
+      - run: pnpm run build

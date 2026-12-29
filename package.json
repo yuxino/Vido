@@ -42,7 +42,7 @@
   "scripts": {
     "build": "node scripts/build.mjs && tsc",
     "start": "python3 -m http.server 4321",
-    "test": "npm run build && node --test tests/*.test.cjs"
+    "test": "pnpm run build && node --test tests/*.test.cjs"
   },
   "repository": {
     "type": "git",
@@ -57,5 +57,6 @@
     "esbuild": "^0.25.9",
     "typescript": "^5.9.2",
     "jsdom": "^26.1.0"
-  }
+  },
+  "packageManager": "pnpm@11.29.1"
 }

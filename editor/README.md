@@ -4,19 +4,19 @@ A local, single-clip editor next to (not inside) the Vido player. It is an exper
 
 ## Run
 
-Use Node 24 or newer.
+Use Node 24 or newer and pnpm 11.29.1. Install the editor separately from the player.
 
 ```sh
 # From the Vido repository root: unchanged player.
-npm ci --ignore-scripts
-npm test
+pnpm install --frozen-lockfile --strict-peer-dependencies
+pnpm test
 
 # Independently build the editor.
 cd editor
-npm ci --ignore-scripts
-npm run check
-npm test
-npm run build
+pnpm install --frozen-lockfile --strict-peer-dependencies --ignore-scripts
+pnpm run check
+pnpm test
+pnpm run build
 python3 -m http.server 4322 --bind 127.0.0.1
 # http://127.0.0.1:4322/dist/
 ```
@@ -53,7 +53,7 @@ VIDO_PLAYWRIGHT_CORE_PATH=/absolute/path/to/playwright-core \
 VIDO_CHROME_EXECUTABLE=/absolute/path/to/chrome \
 VIDO_WEBKIT_EXECUTABLE=/absolute/path/to/playwright/pw_run.sh \
 VIDO_TEST_ARTIFACTS=/absolute/path/to/isolated/output \
-npm run test:browser
+pnpm run test:browser
 ```
 
 If a browser executable is omitted Playwright uses its normal installed browser. Explicit VIDO_SKIP_WEBKIT=1 runs only Chromium and prints the skip, rather than certifying WebKit. VIDO_TEST_ARTIFACTS is optional (default temporary directory). The script does not require a server login, production access, network media, or the user's original browser session. Source/transformation tests inspect real decoded frames and audio samples, not only DOM. Negative tests generate actual embedded WebVTT MP4/MKV, double audio, attached MKV, and audio-only/mismatched-duration files. VIDO_REVIEW_FIXTURE_DIR is optional for an authorized reviewer to reuse their original independent samples (with-subtitle.mp4, mkv-subtitle.mkv, mp4-dual-audio.mp4, independent-long.mp4, independent-long-aligned.mp4); when omitted the self-generated regression tests still run. Do not point at a private file library without authorization. Do not run the test server in a public network.

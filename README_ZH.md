@@ -134,7 +134,7 @@ Vido 在第一次预览时才请求这张图，只请求一次。没有配置或
 
 ## 验证与旧版迁移
 
-**仅限源码开发。** 准备好开发依赖后，在仓库根目录运行 `npm test` 构建并测试播放器。`npm run build` 生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型声明，同时检查类型，并将浏览器脚本的 gzip 体积限制在 15 KiB 以内。
+**仅限源码开发。** 使用 Node 22.13+ 和 pnpm 11.29.1。在仓库根目录执行 `pnpm install --frozen-lockfile --strict-peer-dependencies`，再运行 `pnpm test`。`pnpm run build` 生成 ESM、CommonJS、浏览器全局脚本和 TypeScript 类型声明，同时检查类型，并将浏览器脚本的 gzip 体积限制在 15 KiB 以内。
 
 构建后运行 `python3 scripts/package-player.py <新目录>`，即可在本地生成 ZIP、TGZ 和 `SHA256SUMS`。
 
