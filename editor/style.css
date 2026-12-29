@@ -21,3 +21,7 @@ select{appearance:none;-webkit-appearance:none;height:44px;padding-right:30px;ba
 .edges input[aria-invalid=true]{border-color:#a74747;background:#fff3f1;color:#873c3c}
 
 .worktitle .range-note{color:#8a5d2b;font-size:12px;max-width:620px}
+.strip.stacked .handle{height:50%}
+.strip.stacked .handle.right{top:50%}
+.strip.stacked .handle span{display:grid;place-items:center}
+.strip.stacked .handle span:after{margin:0;height:16px}

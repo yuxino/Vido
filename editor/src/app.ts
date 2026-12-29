@@ -94,6 +94,11 @@ function updateControls(){
  toggle(cancelBtn,!!exportWorker);toggle(progress,!!exportWorker);
  if(!ready){$('length').textContent='00:00.000';startInput.value=endInput.value='';}
 }
+function layoutHandles(){
+ // Separate overlapping hit areas without moving either trim point in time.
+ strip.classList.toggle('stacked',left.getBoundingClientRect().right>right.getBoundingClientRect().left);
+}
+new ResizeObserver(layoutHandles).observe(strip);
 function drawSelection(forceFields=false){
  if(!info)return;
  const p=(n:number)=>n/info!.duration*100;
@@ -101,6 +106,7 @@ function drawSelection(forceFields=false){
  left.style.left=p(start)+'%';right.style.left=p(end)+'%';
  // Keep touch handles inside the strip.
  left.style.transform=start===0?'translateX(0)':'translateX(-50%)';right.style.transform=end===info.duration?'translateX(-100%)':'translateX(-50%)';
+ layoutHandles();
  for(const [el,value,min,max] of [[left,start,0,end],[right,end,start,info.duration]] as const){
   el.setAttribute('aria-valuenow',value.toFixed(3));el.setAttribute('aria-valuemin',min.toFixed(3));el.setAttribute('aria-valuemax',max.toFixed(3));el.setAttribute('aria-valuetext',timecode(value,true));
  }

@@ -44,6 +44,22 @@ async function load(p,file){const t=Date.now();await p.locator('#file').setInput
  if(await p.locator('#export').isDisabled()){console.log('import rejected',path.basename(file),await p.locator('#status').textContent());return false;}
  console.log('import',path.basename(file),Date.now()-t+'ms',await p.locator('#fileinfo').textContent());return true;}
 async function setRange(p,start,end){for(const [id,v] of [['start',start],['end',end]]){const e=p.locator('#'+id);await e.fill(String(v));await e.press('Enter');}}
+async function checkShortSelection(p){
+ await setRange(p,2,2.2);
+ await p.locator('#strip').scrollIntoViewIfNeeded();
+ for(const [id,dx,other] of [['leftHandle',-40,'end'],['rightHandle',40,'start']]){
+  const box=await p.locator('#'+id).boundingBox();
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  const fixed=await p.locator('#'+other).inputValue();
+  const before=Number(await p.locator('#'+id).getAttribute('aria-valuenow'));
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+dx,y,{steps:6});await p.mouse.up();
+  assert.equal(await p.locator('#'+other).inputValue(),fixed,'dragging '+id+' moved the opposite edge');
+  const after=Number(await p.locator('#'+id).getAttribute('aria-valuenow'));
+  assert((after-before)*dx>0,'dragging '+id+' should extend the selection');
+  await setRange(p,2,2.2);
+ }
+ await p.locator('#reset').click();
+}
 async function exportClip(p,kind,name){await p.locator('#format').selectOption(kind);const t=Date.now();await p.locator('#export').click();
  await p.waitForFunction(()=>!document.querySelector('#download').hidden||document.querySelector('#status').dataset.error==='true',null,{timeout:60000});
  if(await p.locator('#download').isHidden()){console.log('export rejected',name,await p.locator('#status').textContent());return null;}
@@ -164,7 +180,8 @@ function validate(result,expectAudio=true,expectedColor=2){console.log('output',
  await setRange(p,150.2,151.8);const longOut=await exportClip(p,'mp4','late-long');validate(await inspect(gen,longOut),false,0);
  console.log('desktop denied external',denied());assert.equal(denied(),0);await c.close();
  const mc=await contextFor(chrome,{width:390,height:844},true);const m=await mc.c.newPage();
- await m.goto(editor);assert(await load(m,mp4));box=await m.locator('#strip').boundingBox();await m.touchscreen.tap(box.x+box.width*.41,box.y+box.height/2);assert(Math.abs(await m.locator('video').evaluate(e=>e.currentTime)-2.47)<.22);await setRange(m,2.2,3.8);
+ await m.goto(editor);assert(await load(m,mp4));box=await m.locator('#strip').boundingBox();await m.touchscreen.tap(box.x+box.width*.41,box.y+box.height/2);assert(Math.abs(await m.locator('video').evaluate(e=>e.currentTime)-2.47)<.22);
+ await checkShortSelection(m);await setRange(m,2.2,3.8);
  const layout=await m.evaluate(()=>({vw:innerWidth,sw:document.documentElement.scrollWidth,timeline:document.querySelector('.timeline').getBoundingClientRect().top,inspector:document.querySelector('.inspector').getBoundingClientRect().top}));console.log('touch layout',layout);assert(layout.sw<=layout.vw+1&&layout.timeline<layout.inspector);await m.screenshot({path:path.join(root,'editor-mobile.png'),fullPage:true});validate(await inspect(gen,await exportClip(m,'mp4','touch-mobile')));await mc.c.close();
  if(process.env.VIDO_SKIP_WEBKIT==='1'){console.log('WebKit explicitly skipped');await g.close();return;}
  wb=await webkit.launch({headless:true,...(webkitPath?{executablePath:webkitPath}:{})});const wc=await contextFor(wb,{width:390,height:844});const w=await wc.c.newPage();w.on('pageerror',e=>console.log('WEBKIT ERROR',e.message));await w.goto(editor);assert(await load(w,mp4));await setRange(w,2.2,3.8);await w.screenshot({path:path.join(root,'editor-webkit.png'),fullPage:true});validate(await inspect(gen,await exportClip(w,'mp4','webkit-final')));
