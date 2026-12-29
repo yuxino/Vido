@@ -19,7 +19,7 @@ test('bounded memory target supports muxer rewrites and rejects oversize output 
  out.write({position:4,data:new Uint8Array([7,8])});
  out.write({position:0,data:new Uint8Array([1,2,3,4])});
  out.write({position:2,data:new Uint8Array([9,10])});
- assert.deepEqual(Array.from(new Uint8Array(await out.blob('video/mp4').arrayBuffer())),[1,2,9,10,7,8]);
+ assert.deepEqual(Array.from(new Uint8Array(await out.takeBlob('video/mp4').arrayBuffer())),[1,2,9,10,7,8]);
  assert.throws(()=>out.write({position:8,data:new Uint8Array([4])}),/output limit/);
  assert.throws(()=>out.write({position:-1,data:new Uint8Array([4])}),/output limit/);
 });
@@ -32,4 +32,18 @@ test('both draft fields must independently parse and agree with the video timeli
  assert.equal(validateRangeDraft('181','182',180).valid,false);
  assert.deepEqual(validateRangeDraft('2.200','3.800',6),{valid:true,start:2.2,end:3.8});
  assert.deepEqual(validateRangeDraft('0','6.036',6.0364),{valid:true,start:0,end:6.0364});
+});
+
+test('taking the export releases muxer pages before verification and resets the target',async()=>{
+ const page=1024*1024,out=new BoundedOutput(3*page);
+ out.write({position:page-1,data:Uint8Array.of(1,2)});
+ out.write({position:page,data:Uint8Array.of(3)});
+ const blob=out.takeBlob('video/webm');
+ assert.equal(out.pages.size,0);
+ assert.throws(()=>out.takeBlob('video/webm'),/No video data/);
+ out.write({position:0,data:Uint8Array.of(4)});
+ assert.equal(out.takeBlob('video/mp4').size,1);
+ assert.equal(blob.type,'video/webm');
+ assert.equal(blob.size,page+1);
+ assert.deepEqual([...new Uint8Array(await blob.slice(-3).arrayBuffer())],[0,1,3]);
 });

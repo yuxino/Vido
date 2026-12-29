@@ -16,10 +16,14 @@ export class BoundedOutput {
    page.set(data.subarray(offset,offset+size),inside);offset+=size;
   }
  }
- blob(mime:string){
+ takeBlob(mime:string){
   if(!this.length)throw new Error('No video data was produced.');
   const parts:Uint8Array<ArrayBuffer>[]=[];
   for(let i=0;i<Math.ceil(this.length/this.pageSize);i++)parts.push((this.pages.get(i)??new Uint8Array(this.pageSize)).subarray(0,Math.min(this.pageSize,this.length-i*this.pageSize)));
-  return new Blob(parts,{type:mime});
+  const blob=new Blob(parts,{type:mime});
+  // The Blob owns a snapshot. Drop the muxer pages before async verification.
+  this.pages.clear();
+  this.length=0;
+  return blob;
  }
 }
