@@ -29,7 +29,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ steps.store.outputs.path }}
-          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-core-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-12.31.0-core-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - run: pnpm test
       - name: Check committed distribution files
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ steps.store.outputs.path }}
-          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-editor-${{ hashFiles('editor/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-12.31.0-editor-${{ hashFiles('editor/pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile --strict-peer-dependencies --ignore-scripts
       - run: pnpm run check
       - run: pnpm test
