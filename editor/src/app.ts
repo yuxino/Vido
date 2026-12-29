@@ -8,6 +8,7 @@ let file:File|null=null, info:AssetInfo|null=null, previewUrl='',outUrl='', thum
 let inspectWorker:Worker|null=null,exportWorker:Worker|null=null,loadSeq=0,exportSeq=0,loading=false,ready=false,playing=false;
 let rangeValid=true;
 let nativeReady=false, mediaTimeout:number|undefined, infoTimeout:number|undefined;
+let scrubPointer:number|null=null,scrubFrame:number|null=null,scrubTime=0,scrubLast=0;
 const notify=(text:string,error=false)=>{
  if(ready)$('localStatusSlot').append(status);
  else workspace.before(status);
@@ -28,7 +29,7 @@ function stopExport(message='Export canceled. Your original file is unchanged.',
 }
 function stopPlayer(){playing=false;video.pause();drawPlay();}
 function clearMedia(){
- clearTimeout(mediaTimeout);clearTimeout(infoTimeout);
+ cancelDrags();clearTimeout(mediaTimeout);clearTimeout(infoTimeout);
  stopExport('',false);inspectWorker?.terminate();inspectWorker=null;loadSeq++;
  stopPlayer();video.removeAttribute('src');video.load();
  if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';
@@ -71,7 +72,7 @@ function loadFile(next:File){
   }
   else if(d.kind==='thumb'&&d.index>=0&&d.index<8){
    const url=URL.createObjectURL(d.blob);thumbUrls.push(url);
-   const img=document.createElement('img');img.src=url;img.alt='';frames.children[d.index]?.replaceWith(img);
+   const img=document.createElement('img');img.draggable=false;img.src=url;img.alt='';frames.children[d.index]?.replaceWith(img);
   }else if(d.kind==='inspectDone'){worker.terminate();if(inspectWorker===worker)inspectWorker=null;}
   else if(d.kind==='error'){
    if(!ready)failLoad('Cannot open this file: '+d.message);
@@ -151,10 +152,49 @@ $('setIn').addEventListener('click',()=>edit('start',relativeTime(),false));$('s
 $('reset').addEventListener('click',()=>{if(!info||exportWorker)return;stopPlayer();start=0;end=info.duration;clearResult();clearRangeValidation();drawSelection(true);updateControls();notify('');seekTo(0);});
 seek.addEventListener('input',()=>{stopPlayer();seekTo(Number(seek.value));});
 function point(e:PointerEvent){const rect=strip.getBoundingClientRect();return info?clamp((e.clientX-rect.left)/rect.width,0,1)*info.duration:0;}
-strip.addEventListener('pointerdown',e=>{if(e.target===left||e.target===right||(e.target as HTMLElement).closest('.handle'))return;if(!ready||exportWorker)return;stopPlayer();strip.setPointerCapture(e.pointerId);seekTo(point(e));});
-strip.addEventListener('pointermove',e=>{if(strip.hasPointerCapture(e.pointerId))seekTo(point(e));});
+// A fast pointer can deliver many moves before a frame can be decoded. Keep the
+// latest position and seek at most once per paint, with an exact final release.
+const cancelHandleDrags:(()=>void)[]=[];
+function cancelDrags(){
+ cancelStripScrub();
+ for(const cancel of cancelHandleDrags)cancel();
+}
+function cancelStripScrub(){
+ if(scrubFrame!==null)cancelAnimationFrame(scrubFrame);scrubFrame=null;
+ const pointer=scrubPointer;scrubPointer=null;
+ if(pointer!==null&&strip.hasPointerCapture(pointer))strip.releasePointerCapture(pointer);
+}
+function seekScrub(t:number){
+ if(!ready||exportWorker||t===scrubLast)return;
+ scrubLast=t;seekTo(t);
+}
+strip.addEventListener('pointerdown',e=>{
+ if(e.target===left||e.target===right||(e.target as HTMLElement).closest('.handle'))return;
+ if(!ready||exportWorker||e.button!==0||scrubPointer!==null)return;
+ stopPlayer();scrubPointer=e.pointerId;scrubTime=scrubLast=point(e);
+ strip.setPointerCapture(e.pointerId);seekTo(scrubTime);
+});
+strip.addEventListener('pointermove',e=>{
+ if(scrubPointer!==e.pointerId||!strip.hasPointerCapture(e.pointerId))return;
+ scrubTime=point(e);
+ if(scrubFrame===null)scrubFrame=requestAnimationFrame(()=>{scrubFrame=null;if(scrubPointer!==null)seekScrub(scrubTime);});
+});
+strip.addEventListener('pointerup',e=>{
+ if(scrubPointer!==e.pointerId)return;
+ const finalTime=point(e);cancelStripScrub();seekScrub(finalTime);
+});
+for(const name of ['pointercancel','lostpointercapture'] as const){
+ strip.addEventListener(name,e=>{if(scrubPointer===e.pointerId)cancelStripScrub();});
+}
 for(const [handle,edge] of [[left,'start'],[right,'end']] as const){
- let dragX=0,dragValue=0,dragPlayhead=0,pending=0,latest:PointerEvent|null=null;
+ let dragX=0,dragValue=0,dragPlayhead=0,pending:number|null=null,pointer:number|null=null,moved=false,latest:PointerEvent|null=null;
+ const cancel=()=>{
+  if(pending!==null)cancelAnimationFrame(pending);
+  pending=null;latest=null;
+  const id=pointer;pointer=null;
+  if(id!==null&&handle.hasPointerCapture(id))handle.releasePointerCapture(id);
+ };
+ cancelHandleDrags.push(cancel);
  const move=(e:PointerEvent)=>{
   if(!info)return;
   const width=strip.getBoundingClientRect().width;
@@ -167,19 +207,29 @@ for(const [handle,edge] of [[left,'start'],[right,'end']] as const){
   edit(edge,value);
  };
  handle.addEventListener('pointerdown',e=>{
-  if(!ready||exportWorker)return;e.preventDefault();e.stopPropagation();handle.focus();stopPlayer();
+  if(!ready||exportWorker||e.button!==0||pointer!==null)return;
+  e.preventDefault();e.stopPropagation();handle.focus();stopPlayer();
+  pointer=e.pointerId;moved=false;
   dragX=e.clientX;dragValue=edge==='start'?start:end;dragPlayhead=relativeTime();
   handle.setPointerCapture(e.pointerId);
  });
  handle.addEventListener('pointermove',e=>{
-  if(!handle.hasPointerCapture(e.pointerId))return;e.stopPropagation();latest=e;
-  if(!pending)pending=requestAnimationFrame(()=>{pending=0;if(latest){move(latest);latest=null;}});
+  if(pointer!==e.pointerId||!handle.hasPointerCapture(e.pointerId))return;
+  e.stopPropagation();latest=e;
+  if(pending===null)pending=requestAnimationFrame(()=>{
+   pending=null;
+   if(latest){move(latest);moved=true;latest=null;}
+  });
  });
  handle.addEventListener('pointerup',e=>{
-  if(pending)cancelAnimationFrame(pending);pending=0;latest=null;
+  if(pointer!==e.pointerId)return;
+  cancel();
   if(Math.abs(e.clientX-dragX)>.5)move(e);
+  else if(moved)edit(edge,dragValue);
  });
- handle.addEventListener('pointercancel',()=>{if(pending)cancelAnimationFrame(pending);pending=0;latest=null;});
+ for(const name of ['pointercancel','lostpointercapture'] as const){
+  handle.addEventListener(name,e=>{if(pointer===e.pointerId)cancel();});
+ }
  handle.addEventListener('keydown',e=>{if(!ready||!info)return;let n=edge==='start'?start:end;const delta=e.shiftKey?1:.1;if(e.key==='ArrowLeft'||e.key==='ArrowDown')n-=delta;else if(e.key==='ArrowRight'||e.key==='ArrowUp')n+=delta;else if(e.key==='Home')n=0;else if(e.key==='End')n=info.duration;else return;e.preventDefault();edit(edge,n);});
 }
 function drawPlay(){
@@ -219,7 +269,7 @@ async function exportClip(){
  if(!file||!info||!ready||exportWorker)return;
  if(!applyDraft())return;
  if(info.width*info.height>1920*1080){notify('Local export is limited to 1080p in this prototype. Source is unchanged.',true);return;}
- clearResult();stopPlayer();inspectWorker?.terminate();inspectWorker=null;const seq=++exportSeq,kind=format.value as OutputKind,fileName=file.name.replace(/\.[^.]+$/,'')+'-trimmed.'+kind;
+ cancelDrags();clearResult();stopPlayer();inspectWorker?.terminate();inspectWorker=null;const seq=++exportSeq,kind=format.value as OutputKind,fileName=file.name.replace(/\.[^.]+$/,'')+'-trimmed.'+kind;
  const worker=new Worker('./worker.js',{type:'module'});exportWorker=worker;progress.value=0;updateControls();notify('Preparing local export…');
  const finish=()=>{worker.terminate();exportWorker=null;updateControls();};
  worker.onmessage=event=>{
@@ -229,10 +279,10 @@ async function exportClip(){
   else if(d.kind==='done'){outUrl=URL.createObjectURL(d.blob);download.href=outUrl;download.download=fileName;download.textContent='Download '+kind.toUpperCase()+' · '+formatBytes(d.blob.size);toggle(download,true);notify('Your clip is ready. Download the new file below.');finish();}
   else if(d.kind==='error'){notify('Export failed: '+d.message,true);finish();}
  };
- worker.onerror=()=>{if(seq===exportSeq){notify('The local encoder stopped unexpectedly. Try a shorter selection or another browser.',true);finish();}};
+ worker.onerror=()=>{if(seq===exportSeq&&worker===exportWorker){notify('The local encoder stopped unexpectedly. Try a shorter selection or another browser.',true);finish();}};
  worker.postMessage({kind:'convert',file,start,end,format:kind,info});
 }
 exportBtn.addEventListener('click',()=>void exportClip());cancelBtn.addEventListener('click',()=>stopExport());
 format.addEventListener('change',clearResult);
-window.addEventListener('pagehide',event=>{if(event.persisted)stopPlayer();else clearMedia();});
+window.addEventListener('pagehide',event=>{if(event.persisted){cancelDrags();stopPlayer();}else clearMedia();});
 updateControls();

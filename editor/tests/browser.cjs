@@ -6,7 +6,7 @@ let base='',editor='',fixture='';
 const chromePath=process.env.VIDO_CHROME_EXECUTABLE;
 const webkitPath=process.env.VIDO_WEBKIT_EXECUTABLE;
 const allowed=u=>new URL(u).origin===base||u.startsWith('blob:'+base+'/');
-const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.vtt':'text/vtt','.mp4':'video/mp4','.md':'text/plain; charset=utf-8'};
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.vtt':'text/vtt','.mp4':'video/mp4','.md':'text/plain; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost'),name=decodeURIComponent(u.pathname);
@@ -60,6 +60,66 @@ async function checkShortSelection(p){
  }
  await p.locator('#reset').click();
 }
+async function checkScrubBurst(p){
+ await p.locator('#strip').scrollIntoViewIfNeeded();
+ const box=await p.locator('#strip').boundingBox();
+ // Real mouse moves can start a native image drag and cancel scrubbing.
+ // Synthetic pointer events below cannot trigger this browser behavior.
+ const y=box.y+box.height/2;
+ await p.mouse.move(box.x+box.width*.21,y);await p.mouse.down();
+ try{await p.mouse.move(box.x+box.width*.63,y,{steps:8});}finally{await p.mouse.up();}
+ const dragged=await p.evaluate(()=>({time:document.querySelector('#video').currentTime,max:Number(document.querySelector('#seek').max)}));
+ assert(Math.abs(dragged.time-dragged.max*.63)<.02,'dragging across loaded thumbnails must seek to release');
+ await p.evaluate(()=>{
+  const video=document.querySelector('#video'),strip=document.querySelector('#strip');
+  const descriptor=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'currentTime');
+  const probe={writes:0,id:0};
+  Object.defineProperty(video,'currentTime',{configurable:true,get(){return descriptor.get.call(this);},set(value){probe.writes++;descriptor.set.call(this,value);}});
+  strip.addEventListener('pointerdown',event=>{probe.id=event.pointerId;},{once:true});
+  window.vidoScrubProbe=probe;
+ });
+ await p.mouse.move(box.x+box.width*.25,box.y+box.height/2);await p.mouse.down();
+ const result=await p.evaluate(async()=>{
+  const strip=document.querySelector('#strip'),video=document.querySelector('#video'),probe=window.vidoScrubProbe;
+  if(!strip.hasPointerCapture(probe.id))throw Error('timeline did not capture the real pointer');
+  const rect=strip.getBoundingClientRect(),y=rect.top+rect.height/2;
+  const emit=(type,fraction)=>strip.dispatchEvent(new PointerEvent(type,{pointerId:probe.id,pointerType:'mouse',isPrimary:true,bubbles:true,clientX:rect.left+rect.width*fraction,clientY:y,button:type==='pointerup'?0:-1,buttons:type==='pointerup'?0:1}));
+  probe.writes=0;
+  for(let i=0;i<40;i++)emit('pointermove',.25+.45*i/39);
+  const beforeFrame=probe.writes;
+  await new Promise(requestAnimationFrame);
+  const afterFrame=probe.writes,frameTime=video.currentTime;
+  // Movement and release before another frame must commit the exact release coordinate.
+  probe.writes=0;emit('pointermove',.74);emit('pointerup',.78);
+  const releaseWrites=probe.writes;
+  await new Promise(requestAnimationFrame);
+  return {beforeFrame,afterFrame,frameTime,releaseWrites,afterRelease:probe.writes,time:video.currentTime,duration:video.duration};
+ });
+ await p.mouse.up();
+ await p.evaluate(()=>document.querySelector('#strip').addEventListener('pointerdown',event=>{window.vidoScrubProbe.id=event.pointerId;},{once:true}));
+ await p.mouse.move(box.x+box.width*.35,box.y+box.height/2);await p.mouse.down();
+ const canceled=await p.evaluate(async()=>{
+  const strip=document.querySelector('#strip'),video=document.querySelector('#video'),probe=window.vidoScrubProbe;
+  const rect=strip.getBoundingClientRect(),init={pointerId:probe.id,pointerType:'mouse',isPrimary:true,bubbles:true,clientX:rect.left+rect.width*.9,clientY:rect.top+rect.height/2};
+  const before=video.currentTime;probe.writes=0;
+  strip.dispatchEvent(new PointerEvent('pointermove',{...init,buttons:1,button:-1}));
+  strip.dispatchEvent(new PointerEvent('pointercancel',{...init,buttons:0,button:-1}));
+  await new Promise(requestAnimationFrame);
+  return {writes:probe.writes,before,time:video.currentTime};
+ });
+ await p.mouse.up();
+ await p.evaluate(()=>{delete document.querySelector('#video').currentTime;delete window.vidoScrubProbe;});
+ console.log('timeline scrub burst (native seek assignments)',JSON.stringify(result),'cancel',JSON.stringify(canceled));
+ assert.equal(result.beforeFrame,0,'pointer moves must not seek synchronously');
+ assert.equal(result.afterFrame,1,'40 pointer moves in one frame should coalesce to one native seek');
+ assert(Math.abs(result.frameTime-result.duration*.70)<.04,'frame should preview the latest position');
+ assert.equal(result.releaseWrites,1,'quick release commits one final native seek');
+ assert.equal(result.afterRelease,1,'no stale queued seek after release');
+ assert(Math.abs(result.time-result.duration*.78)<.04,'release must commit the exact final position');
+ assert.equal(canceled.writes,0,'pointer cancellation must discard queued seeks');
+ assert(Math.abs(canceled.time-canceled.before)<.001,'canceled scrub must retain the last committed preview');
+ await p.locator('#reset').click();
+}
 async function exportClip(p,kind,name){await p.locator('#format').selectOption(kind);const t=Date.now();await p.locator('#export').click();
  await p.waitForFunction(()=>!document.querySelector('#download').hidden||document.querySelector('#status').dataset.error==='true',null,{timeout:60000});
  if(await p.locator('#download').isHidden()){console.log('export rejected',name,await p.locator('#status').textContent());return null;}
@@ -100,6 +160,8 @@ function validate(result,expectAudio=true,expectedColor=2){console.log('output',
  const mp4=await generate(gen,'mp4'),webm=await generate(gen,'webm');
  console.log('source mp4',JSON.stringify(await inspect(gen,mp4)));console.log('source webm',JSON.stringify(await inspect(gen,webm)));
  const {c,denied}=await contextFor(chrome,{width:1280,height:960});const p=await c.newPage();p.on('pageerror',e=>console.log('APP ERROR',e.message));
+ if(process.env.VIDO_EDITOR_ONLY==='1')console.log('Player regression explicitly skipped; editor-only run');
+ else{
  await p.goto(base+'/tests/regression.html');await p.waitForFunction(()=>window.vidoRegression);assert.equal((await p.evaluate(()=>window.vidoRegression)).failed,0);
  await p.goto(base+'/editor/tests/player.html');await p.waitForFunction(()=>window.fixture?.video?.readyState>=2);await p.locator('[data-vido-control="play"]').click();
  await p.waitForFunction(()=>window.fixture.video.currentTime>.3,null,{timeout:5000});
@@ -107,13 +169,18 @@ function validate(result,expectAudio=true,expectedColor=2){console.log('output',
  await caption.selectOption({label:'English'});assert.equal(await p.evaluate(()=>window.fixture.video.textTracks[0].mode),'showing');
  await p.locator('[data-vido-control="play"]').click();
  const seekControl=p.locator('[data-vido-control="seek"]');const sr=await seekControl.boundingBox();await p.mouse.click(sr.x+sr.width*.67,sr.y+sr.height/2);await p.waitForTimeout(200);const pt=await p.evaluate(()=>({time:window.fixture.video.currentTime,duration:window.fixture.video.duration,value:document.querySelector('[data-vido-control=seek]').value,state:window.fixture.container.dataset.vidoState}));console.log('player native seek',pt);assert(Math.abs(pt.time-pt.duration*.67)<.45);
- assert(await p.evaluate(()=>{const f=window.fixture;return f.container.querySelector('svg image').getAttribute('href').endsWith('gavin-happy.png')&&f.container.dataset.vidoState==='paused'}));
+ const marker=p.locator('#player .vido-companion image');
+ assert.equal(await marker.getAttribute('href'),base+'/avatars/play.svg');
+ assert(await p.locator('#player.vido-has-avatar .vido-companion image').isVisible(),'the player marker must be visible');
+ assert.equal(await p.locator('#player').getAttribute('data-vido-state'),'paused');
  await p.evaluate(()=>window.fixture.player.destroy());
  assert(await p.evaluate(()=>{const f=window.fixture;return f.video.controls&&f.video.querySelector('source')===f.source&&f.video.querySelector('track')===f.track;}));
  console.log('existing Vido real player playback, captions, seek, progress/avatar and native destroy passed');
+ }
  await p.goto(editor);await p.screenshot({path:path.join(root,'empty-desktop.png')});assert(await load(p,mp4));
  await p.locator('#mute').click();assert(await p.locator('video').evaluate(e=>e.muted));await p.locator('#mute').click();assert.equal(await p.locator('video').evaluate(e=>e.muted),false);
  await p.waitForFunction(()=>document.querySelectorAll('#frames img').length===8,null,{timeout:15000});
+ await checkScrubBurst(p);
  let box=await p.locator('#strip').boundingBox(),lh=await p.locator('#leftHandle').boundingBox();
  await p.mouse.move(lh.x+lh.width/2,lh.y+lh.height/2);await p.mouse.down();await p.mouse.move(box.x+box.width*.33,box.y+box.height/2,{steps:7});await p.mouse.up();
  const l=+(await p.locator('#leftHandle').getAttribute('aria-valuenow'));assert(l>1.8&&l<2.2);await p.locator('#leftHandle').press('ArrowRight');assert(+(await p.locator('#leftHandle').getAttribute('aria-valuenow'))>l);

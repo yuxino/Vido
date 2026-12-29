@@ -60,7 +60,7 @@ async function convert(file:File,start:number,end:number,kind:OutputKind,info:As
   await active.execute();
   if(canceled)return;
   tell({kind:'verifying'});
-  const blob=outputData.blob(mime);
+  const blob=outputData.takeBlob(mime);
   try{await verifyExportedMedia(blob,kind,!!audio.length,end-start,width,height);}
   catch(err){throw new Error('The finished file failed media verification. No download was created. '+errorText(err));}
   if(!canceled)tell({kind:'done',blob});
