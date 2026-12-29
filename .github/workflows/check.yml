@@ -9,18 +9,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: vido-checks-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - run: corepack enable pnpm
       - id: store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.store.outputs.path }}
           key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-core-${{ hashFiles('pnpm-lock.yaml') }}
@@ -30,18 +36,20 @@ jobs:
         run: git diff --exit-code -- dist
   editor-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: editor
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
+          package-manager-cache: false
       - run: corepack enable pnpm
       - id: store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.store.outputs.path }}
           key: ${{ runner.os }}-${{ runner.arch }}-pnpm-11.29.1-editor-${{ hashFiles('editor/pnpm-lock.yaml') }}
