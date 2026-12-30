@@ -20,17 +20,28 @@ function clearRangeValidation(){
 }
 function clearResult(){if(outUrl)URL.revokeObjectURL(outUrl);outUrl='';download.removeAttribute('href');toggle(download,false);}
 function revokeFrames(){thumbUrls.forEach(URL.revokeObjectURL);thumbUrls=[];frames.replaceChildren(...Array.from({length:8},()=>document.createElement('span')));}
+let pendingCancel:{worker:Worker;timer:number}|null=null;
+function finishCancel(){
+ if(!pendingCancel)return;
+ clearTimeout(pendingCancel.timer);
+ pendingCancel.worker.terminate();pendingCancel=null;
+}
 function stopExport(message='Export canceled. Your original file is unchanged.',announce=true){
  if(!exportWorker)return;
  const worker=exportWorker;exportWorker=null;exportSeq++;
- worker.postMessage({kind:'cancel'});setTimeout(()=>worker.terminate(),200);
+ try{
+  worker.postMessage({kind:'cancel'});
+  // Give the encoder time to cancel unless a new job or teardown needs it gone.
+  pendingCancel={worker,timer:window.setTimeout(finishCancel,200)};
+ }
+ catch{worker.terminate();}
  updateControls();
  if(announce)notify(message);
 }
 function stopPlayer(){playing=false;video.pause();drawPlay();}
 function clearMedia(){
  cancelDrags();clearTimeout(mediaTimeout);clearTimeout(infoTimeout);
- stopExport('',false);inspectWorker?.terminate();inspectWorker=null;loadSeq++;
+ stopExport('',false);finishCancel();inspectWorker?.terminate();inspectWorker=null;loadSeq++;
  stopPlayer();video.removeAttribute('src');video.load();
  if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';
  revokeFrames();clearResult();clearRangeValidation();ready=nativeReady=false;info=null;file=null;loading=false;
@@ -62,7 +73,18 @@ function loadFile(next:File){
  toggle(drop,false);toggle(workspace,true);$('filename').textContent=next.name;$('fileinfo').textContent='Reading local media…';$('screenPlaceholder').hidden=false;$('screenPlaceholder').textContent='Loading preview…';updateControls();notify('');
  previewUrl=URL.createObjectURL(next);
  infoTimeout=window.setTimeout(()=>{if(seq===loadSeq&&!info)failLoad('The file could not be inspected in time. Try a smaller or complete video.');},25000);
- const worker=new Worker('./worker.js',{type:'module'});inspectWorker=worker;
+ const unavailable='The local media inspector could not start. Try reopening the video or using another browser.';
+ let worker:Worker;
+ try{worker=new Worker('./worker.js',{type:'module'});}
+ catch{failLoad(unavailable);return;}
+ inspectWorker=worker;
+ const finish=()=>{worker.terminate();inspectWorker=null;};
+ const fail=(message=unavailable)=>{
+  if(seq!==loadSeq||worker!==inspectWorker)return;
+  // After info, only optional thumbnails remain. Native metadata may still be pending.
+  if(info)finish();
+  else failLoad(message);
+ };
  worker.onmessage=(event)=>{
   if(seq!==loadSeq||worker!==inspectWorker)return;const d=event.data;
   if(d.kind==='info'){
@@ -73,13 +95,12 @@ function loadFile(next:File){
   else if(d.kind==='thumb'&&d.index>=0&&d.index<8){
    const url=URL.createObjectURL(d.blob);thumbUrls.push(url);
    const img=document.createElement('img');img.draggable=false;img.src=url;img.alt='';frames.children[d.index]?.replaceWith(img);
-  }else if(d.kind==='inspectDone'){worker.terminate();if(inspectWorker===worker)inspectWorker=null;}
-  else if(d.kind==='error'){
-   if(!ready)failLoad('Cannot open this file: '+d.message);
-  }
+  }else if(d.kind==='inspectDone')finish();
+  else if(d.kind==='error')fail('Cannot open this file: '+d.message);
  };
- worker.onerror=()=>{if(seq===loadSeq&&!ready)failLoad('The local media inspector could not start. Try another browser.');};
- worker.postMessage({kind:'inspect',file:next});
+ worker.onerror=worker.onmessageerror=()=>fail();
+ try{worker.postMessage({kind:'inspect',file:next});}
+ catch{fail();}
 }
 video.addEventListener('loadedmetadata',()=>{if(!file||video.currentSrc!==previewUrl)return;nativeReady=true;finalizeLoad(loadSeq);});
 video.addEventListener('error',()=>{if(video.currentSrc&&video.currentSrc!==previewUrl)return;if(file&&loading)failLoad('This browser cannot decode that file for preview. The file was not uploaded or changed.');else if(file)notify('Video playback failed. Reopen the source or try another browser.',true);});
@@ -269,8 +290,12 @@ async function exportClip(){
  if(!file||!info||!ready||exportWorker)return;
  if(!applyDraft())return;
  if(info.width*info.height>1920*1080){notify('Local export is limited to 1080p in this prototype. Source is unchanged.',true);return;}
+ finishCancel();
  cancelDrags();clearResult();stopPlayer();inspectWorker?.terminate();inspectWorker=null;const seq=++exportSeq,kind=format.value as OutputKind,fileName=file.name.replace(/\.[^.]+$/,'')+'-trimmed.'+kind;
- const worker=new Worker('./worker.js',{type:'module'});exportWorker=worker;progress.value=0;updateControls();notify('Preparing local export…');
+ let worker:Worker;
+ try{worker=new Worker('./worker.js',{type:'module'});}
+ catch{notify('The local encoder could not start. Try another browser.',true);return;}
+ exportWorker=worker;progress.value=0;updateControls();notify('Preparing local export…');
  const finish=()=>{worker.terminate();exportWorker=null;updateControls();};
  worker.onmessage=event=>{
   if(seq!==exportSeq||worker!==exportWorker)return;const d=event.data;
@@ -279,8 +304,15 @@ async function exportClip(){
   else if(d.kind==='done'){outUrl=URL.createObjectURL(d.blob);download.href=outUrl;download.download=fileName;download.textContent='Download '+kind.toUpperCase()+' · '+formatBytes(d.blob.size);toggle(download,true);notify('Your clip is ready. Download the new file below.');finish();}
   else if(d.kind==='error'){notify('Export failed: '+d.message,true);finish();}
  };
- worker.onerror=()=>{if(seq===exportSeq&&worker===exportWorker){notify('The local encoder stopped unexpectedly. Try a shorter selection or another browser.',true);finish();}};
- worker.postMessage({kind:'convert',file,start,end,format:kind,info});
+ const fail=()=>{
+  if(seq!==exportSeq||worker!==exportWorker)return;
+  notify('The local encoder stopped unexpectedly. Try a shorter selection or another browser.',true);
+  finish();
+ };
+ worker.onerror=fail;
+ worker.onmessageerror=fail;
+ try{worker.postMessage({kind:'convert',file,start,end,format:kind,info});}
+ catch{fail();}
 }
 exportBtn.addEventListener('click',()=>void exportClip());cancelBtn.addEventListener('click',()=>stopExport());
 format.addEventListener('change',clearResult);

@@ -7,6 +7,7 @@ const hooks=registerHooks({resolve(specifier,context,next){
  return next(specifier==='./model'&&context.parentURL?.includes('/src/app.ts')?'./model.ts':specifier,context);
 }});
 let instance=0;
+const mediaInfo={first:0,duration:10,sourceDuration:10,width:320,height:180,codec:'vp9'};
 async function editor(t){
  const elements=new Map(),frames=new Map(),workers=[],writes=[];
  let id=0;
@@ -40,7 +41,7 @@ async function editor(t){
  t.after(()=>{window.emit('pagehide');for(const key in globals)delete globalThis[key]});
  await import('../src/app.ts?instance='+instance++);
  get('file').files=[new File(['x'],'sample.webm')];get('file').emit('change');
- workers[0].send('info',{info:{first:0,duration:10,sourceDuration:10,width:320,height:180,codec:'vp9'}});
+ workers[0].send('info',{info:{...mediaInfo}});
  get('video').emit('loadedmetadata');get('format').value='webm';writes.length=0;
  const paint=()=>{const callbacks=[...frames.values()];frames.clear();callbacks.forEach(fn=>fn())};
  return {get,window,frames,paint,workers,writes,strip:get('strip')};
@@ -72,15 +73,105 @@ test('trim release back at the drag origin restores the original edge',async t=>
  handle.emit('pointerup',0);paint();assert.equal(get('start').value,'00:00.000');
 });
 test('worker failure, retry, cancel and stale messages cannot replace a successful download',async t=>{
- const {get,workers}=await editor(t),start=()=>{get('export').emit('click');return workers.at(-1)};
+ const {get,workers,window}=await editor(t),start=()=>{get('export').emit('click');return workers.at(-1)};
  const first=start();first.send('verifying');first.send('error',{message:'invalid output'});
  assert.ok(first.terminated);assert.equal(get('export').disabled,false);assert.equal(get('download').hidden,true);
  const second=start();second.onerror();assert.ok(second.terminated);
  const third=start();get('cancel').emit('click');assert.equal(third.request.kind,'cancel');
- const last=start();third.send('done',{blob:new Blob(['stale'])});second.onerror();
+ const last=start();assert.ok(third.terminated);third.send('done',{blob:new Blob(['stale'])});second.onerror();
  assert.equal(get('download').hidden,true);assert.equal(get('export').disabled,true);
  last.send('done',{blob:new Blob(['valid'])});assert.equal(get('download').hidden,false);
  last.onerror();assert.equal(get('status').dataset.error,'false');
  assert.equal(await (await fetch(get('download').href)).text(),'valid');
+ const closing=start();window.emit('pagehide');assert.ok(closing.terminated);
 });
+for(const failure of ['constructor','convert','messageerror','cancel']){
+ test('export recovers from Worker '+failure+' failure and ignores late replies',async t=>{
+  const {get,workers,window}=await editor(t),Original=globalThis.Worker;
+  globalThis.Worker=class extends Original {
+   constructor(){
+    if(failure==='constructor')throw new DOMException('blocked','SecurityError');
+    super();
+   }
+   postMessage(data){
+    if(data.kind===failure)throw new DOMException('cannot post','DataCloneError');
+    super.postMessage(data);
+   }
+  };
+  get('export').emit('click');
+  const failed=workers[1];
+  if(failure==='messageerror')failed.onmessageerror?.();
+  if(failure==='cancel')get('cancel').emit('click');
+  globalThis.Worker=Original;
+  assert.equal(get('export').disabled,false);
+  assert.equal(get('cancel').hidden,true);
+  assert.equal(get('status').dataset.error,String(failure!=='cancel'));
+  if(failed)assert.ok(failed.terminated);
+  get('export').emit('click');
+  const retry=workers.at(-1);
+  failed?.send('done',{blob:new Blob(['stale'])});
+  failed?.onmessageerror?.();
+  assert.equal(get('download').hidden,true);
+  assert.equal(get('export').disabled,true);
+  retry.send('done',{blob:new Blob(['ok'])});
+  const url=get('download').href;
+  assert.equal(await (await fetch(url)).text(),'ok');
+  window.emit('pagehide');
+  await assert.rejects(fetch(url));
+  retry.send('done',{blob:new Blob(['late'])});
+  assert.equal(get('download').hidden,true);
+ });
+}
+for(const failure of ['constructor','inspect','messageerror']){
+ test('inspect failure on '+failure+' restores the picker and permits the same file',async t=>{
+  const {get,workers}=await editor(t),Original=globalThis.Worker;
+  const urls=t.mock.method(URL,'createObjectURL');
+  globalThis.Worker=class extends Original {
+   constructor(){
+    if(failure==='constructor')throw new DOMException('blocked','SecurityError');
+    super();
+   }
+   postMessage(data){
+    if(data.kind===failure)throw new DOMException('cannot post','DataCloneError');
+    super.postMessage(data);
+   }
+  };
+  get('file').emit('change');
+  const failed=workers[1];
+  if(failure==='messageerror')failed.onmessageerror?.();
+  globalThis.Worker=Original;
+  assert.equal(get('drop').hidden,false);
+  assert.equal(get('workspace').hidden,true);
+  assert.equal(get('status').dataset.error,'true');
+  assert.equal(get('file').value,'');
+  if(failed)assert.ok(failed.terminated);
+  for(const call of urls.mock.calls)await assert.rejects(fetch(call.result));
+  get('file').emit('change');
+  const retry=workers.at(-1);
+  assert.equal(retry.request.kind,'inspect');
+  assert.equal(retry.request.file,get('file').files[0]);
+  failed?.send('error',{message:'stale'});failed?.onerror();failed?.onmessageerror?.();
+  retry.send('info',{info:{...mediaInfo}});
+  get('video').emit('loadedmetadata');
+  assert.equal(get('export').disabled,false);
+  assert.equal(get('status').dataset.error,'false');
+ });
+}
+for(const stage of ['thumbnails','worker reply','messageerror','inspectDone']){
+ test('inspect error during '+stage+' preserves metadata pending native decode',async t=>{
+  const {get,workers}=await editor(t);
+  get('file').emit('change');
+  const inspector=workers.at(-1);
+  inspector.send('info',{info:{...mediaInfo}});
+  if(stage==='inspectDone')inspector.send('inspectDone');
+  if(stage==='worker reply')inspector.send('error',{message:'thumbnail unavailable'});
+  else if(stage==='messageerror')inspector.onmessageerror();
+  else inspector.onerror();
+  assert.ok(inspector.terminated);
+  get('video').emit('loadedmetadata');
+  assert.equal(get('workspace').hidden,false);
+  assert.equal(get('export').disabled,false);
+  assert.equal(get('status').dataset.error,'false');
+ });
+}
 test.after(()=>hooks.deregister());
