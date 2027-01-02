@@ -1,4 +1,4 @@
-/*! Vido 2.2.3 | MIT License */
+/*! Vido 2.2.4 | MIT License */
 "use strict";
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;

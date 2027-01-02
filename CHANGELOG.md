@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.4
+
+- Remove the SVG image URL when the progress marker returns to the plain dot. This prevents empty image requests when a marker is disabled or rejected.
+
 ## 2.2.3
 
 - Keep Space, K, M and F available when the timeline has focus after a drag or Tab. Space toggles playback without scrolling the page. Arrow keys, Home and End keep their native slider behavior.
