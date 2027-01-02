@@ -273,8 +273,14 @@ test('DIY image accepts safe URL as image href and rejects script schemes/markup
   assert.equal(image.getAttribute('href'), 'https://example.test/avatar.svg');
   assert.equal(f.el.dataset.vidoMotion, 'false');
   f.player.setTheme({ avatar: 'javascript:alert(1)' });
-  assert.equal(image.getAttribute('href'), ''); assert.equal(f.el.querySelector('script'), null);
-  f.player.setTheme({ avatar: false }); assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  assert.equal(image.getAttribute('href'), null); assert.equal(f.el.querySelector('script'), null);
+  f.player.setTheme({ avatar: '/avatar.svg' });
+  f.player.setTheme({ avatar: false });
+  assert.equal(image.hasAttribute('href'), false);
+  assert.equal(f.el.classList.contains('vido-has-avatar'), false);
+  f.player.setTheme({ avatar: '/next.svg' });
+  assert.equal(image.getAttribute('href'), 'https://example.test/next.svg');
+  assert.equal(f.el.classList.contains('vido-has-avatar'), true);
   f.player.destroy(); assert.equal(f.el.getAttribute('style'), null);
 });
 test('autoplay always starts muted and options do not discard supplied source nodes', () => {
@@ -709,7 +715,7 @@ test('retired artwork stays on the dot without an image request; custom URLs sti
     'https://yuxino.github.io/Vido/docs/vido-avatar.png',
     'https://raw.githubusercontent.com/yuxino/Vido/main/docs/vido-avatar.png']) {
     f.player.setTheme({ avatar });
-    assert.equal(image.getAttribute('href'), '');
+    assert.equal(image.getAttribute('href'), null);
     assert.equal(f.el.classList.contains('vido-has-avatar'), false);
   }
   for (const avatar of ['/avatars/play.svg', '/uploads/vido-avatar.png', 'vido-avatar.png',
@@ -734,7 +740,8 @@ test('imported site themes retire only specific artwork before assigning SVG hre
     f.player.setTheme({ avatar: '/my/icon.svg' });
     writes.length = 0;
     f.player.setTheme(JSON.parse(JSON.stringify({ avatar: root + path })));
-    assert.deepEqual(writes, ['']);
+    assert.deepEqual(writes, []);
+    assert.equal(image.hasAttribute('href'), false);
     assert.equal(f.el.classList.contains('vido-has-avatar'), false);
   }
   for (const avatar of [root + 'media/other-happy.png', root + 'uploads/vido-avatar.png',

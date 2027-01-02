@@ -346,7 +346,8 @@ export class Vido {
     if (theme.motion !== undefined) this.el.dataset.vidoMotion = String(theme.motion);
     if (theme.avatar !== undefined) {
       const url = markerURL(theme.avatar, this.doc);
-      this.markerImage.setAttribute('href', url);
+      if (url) this.markerImage.setAttribute('href', url);
+      else this.markerImage.removeAttribute('href');
       this.marker.style.display = url ? '' : 'none';
       this.el.classList.toggle('vido-has-avatar', !!url);
     }
