@@ -10,7 +10,7 @@ check('Native video and source nodes preserved',()=>assert(player.video===video&
 check('Controls replace native controls only after enhancement',()=>assert(!video.controls&&el.querySelector('[data-vido-control="play"]')));
 check('Unknown duration disables seek',()=>assert(el.querySelector('[data-vido-control="seek"]').disabled));
 check('Avatar uses an SVG image URL',()=>{player.setTheme({avatar:'../avatars/play.svg',motion:false});assert(el.querySelector('svg image').getAttribute('href').endsWith('/avatars/play.svg'));assert(el.dataset.vidoMotion==='false')});
-check('Script URL cannot become avatar',()=>{player.setTheme({avatar:'javascript:alert(1)'});assert(el.querySelector('svg image').getAttribute('href')==='')});
+check('Script URL cannot become avatar',()=>{player.setTheme({avatar:'javascript:alert(1)'});assert(el.querySelector('svg image').getAttribute('href')===null)});
 check('Double mount is rejected',()=>{let rejected=false;try{new Vido({el})}catch{rejected=true}assert(rejected)});
 check('Volume down while muted preserves the previous level on unmute', () => {
   const mute = el.querySelector('[data-vido-control="mute"]');
