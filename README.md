@@ -4,9 +4,9 @@
 
 Vido 2 is a TypeScript video player for websites, with **no framework or runtime dependencies**. Playback, volume, seeking, speed and caption controls sit below the picture and use the browser's native video APIs. The progress bar starts with a plain dot; you can replace it with an image of your own.
 
-## Try Vido 2.2.3
+## Try Vido 2.2.4
 
-Download `vido-2.2.3.zip` or `vido-2.2.3.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
+Download `vido-2.2.4.zip` or `vido-2.2.4.tgz` from [GitHub Releases](https://github.com/yuxino/Vido/releases). Both contain the built player and an offline demo, with no development tools or editor. GitHub’s automatic **Source code** archives are snapshots of the entire repository.
 
 Double-click `demo/index.html` in either extracted package for playback and time previews. For thumbnails and the regression page, serve the folder containing `demo/` and `dist/` over local HTTP.
 
@@ -41,7 +41,7 @@ This example runs from an HTML file next to `dist/` on the local server. The nat
 
 The constructor also accepts an empty container with `src`, or an explicit `video` element. Existing `<source>` and `<track>` elements stay intact. For a plain script, load `dist/vido.min.js` and use `new vido(...)` or `new Vido(...)`.
 
-**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.2.3.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
+**Using a bundler?** The npm registry name `vido` belongs to another project. Point your package manager to the local tarball from GitHub Releases. For example, place it beside your app’s `package.json` and add `"vido": "file:./vido-2.2.4.tgz"` to `dependencies`. Once installed, import the player and stylesheet together.
 
 ```ts
 import Vido from 'vido';
